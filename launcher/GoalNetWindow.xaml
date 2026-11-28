@@ -1,0 +1,84 @@
+<Window x:Class="Fifa08Launcher.GoalNetWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:local="clr-namespace:Fifa08Launcher"
+        Title="Goal Net Editor" Width="940" Height="760" MinWidth="640" MinHeight="480"
+        WindowStartupLocation="CenterOwner"
+        Background="{StaticResource Bg}" Foreground="{StaticResource Text}" FontSize="13">
+  <Grid Margin="20">
+    <Grid.RowDefinitions>
+      <RowDefinition Height="Auto"/>
+      <RowDefinition Height="Auto"/>
+      <RowDefinition/>
+      <RowDefinition Height="Auto"/>
+      <RowDefinition Height="Auto"/>
+      <RowDefinition Height="Auto"/>
+    </Grid.RowDefinitions>
+
+    <TextBlock Text="GOAL NETS" FontSize="22" FontWeight="Bold"/>
+    <TextBlock Grid.Row="1" Style="{StaticResource Hint}" Margin="0,4,0,12"
+               Text="Pick the goal size and net shape for every match. Sizes are in centimetres. The game files are not changed: the size is passed to the game when you press Play."/>
+
+    <local:NetPreview x:Name="Preview" Grid.Row="2"/>
+
+    <TextBlock Grid.Row="3" Style="{StaticResource Hint}" Margin="0,8,0,0" TextWrapping="Wrap">
+      Drag the handles: <Run Foreground="#3B82F6" Text="●"/> width   <Run Foreground="#F59E0B" Text="●"/> height
+      <Run Foreground="#22C55E" Text="●"/> depth   <Run Foreground="#A855F7" Text="●"/> roof
+      <Run Foreground="#EF4444" Text="●"/> pole height   <Run Foreground="#06B6D4" Text="●"/> pole distance.
+      Drag elsewhere to turn, wheel to zoom. The game's support poles are invisible: they only hold the net up.
+    </TextBlock>
+
+    <Grid Grid.Row="4" Margin="0,12,0,0">
+      <Grid.Resources>
+        <Style TargetType="TextBox">
+          <Setter Property="Width" Value="64"/>
+          <Setter Property="Padding" Value="4,2"/>
+          <Setter Property="Margin" Value="0,0,22,6"/>
+          <EventSetter Event="TextChanged" Handler="OnSizeTyped"/>
+        </Style>
+        <Style TargetType="TextBlock">
+          <Setter Property="VerticalAlignment" Value="Center"/>
+          <Setter Property="Margin" Value="0,0,8,6"/>
+        </Style>
+      </Grid.Resources>
+      <Grid.ColumnDefinitions>
+        <ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/>
+        <ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/>
+        <ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/>
+        <ColumnDefinition/>
+      </Grid.ColumnDefinitions>
+      <Grid.RowDefinitions>
+        <RowDefinition/><RowDefinition/>
+      </Grid.RowDefinitions>
+      <TextBlock Text="Width"/>
+      <TextBox x:Name="WidthBox" Grid.Column="1"/>
+      <TextBlock Text="Height" Grid.Column="2"/>
+      <TextBox x:Name="HeightBox" Grid.Column="3"/>
+      <TextBlock Text="Depth" Grid.Column="4"/>
+      <TextBox x:Name="DepthBox" Grid.Column="5"/>
+      <TextBlock Text="Roof" Grid.Row="1"/>
+      <TextBox x:Name="RoofBox" Grid.Row="1" Grid.Column="1"/>
+      <TextBlock Text="Pole height" Grid.Row="1" Grid.Column="2"/>
+      <TextBox x:Name="PoleHeightBox" Grid.Row="1" Grid.Column="3"/>
+      <TextBlock Text="Pole distance" Grid.Row="1" Grid.Column="4"/>
+      <TextBox x:Name="PoleBackBox" Grid.Row="1" Grid.Column="5"/>
+      <TextBlock Grid.Column="6" Grid.RowSpan="2" Foreground="{StaticResource Muted}" TextWrapping="Wrap"
+                 Text="All in cm. Original: 744 × 250 × 229, roof 198, poles 91 high and 61 back."/>
+    </Grid>
+
+    <Grid Grid.Row="5" Margin="0,16,0,0">
+      <Grid.ColumnDefinitions>
+        <ColumnDefinition/>
+        <ColumnDefinition Width="Auto"/>
+        <ColumnDefinition Width="Auto"/>
+      </Grid.ColumnDefinitions>
+      <TextBlock x:Name="StatusText" Style="{StaticResource Hint}" VerticalAlignment="Center" Margin="0"
+                 TextWrapping="Wrap"/>
+      <Button Grid.Column="1" Content="Original size" Padding="14,6" Margin="12,0,0,0"
+              Click="OnRestore" Cursor="Hand"/>
+      <Button Grid.Column="2" Content="SAVE" Padding="22,6" Margin="12,0,0,0" FontWeight="Bold"
+              Background="{StaticResource Accent}" Foreground="#14171C" BorderThickness="0"
+              Click="OnSave" Cursor="Hand"/>
+    </Grid>
+  </Grid>
+</Window>

@@ -18,6 +18,13 @@ public sealed class LauncherSettings
 
     public int FrameRate { get; set; } = 60;           // 0 = unlimited
 
+    public int NetWidth { get; set; } = 0;             // goal net size in cm, 0 = original (744)
+    public int NetHeight { get; set; } = 0;            // 0 = original (250)
+    public int NetDepth { get; set; } = 0;             // 0 = original (229)
+    public int NetRoof { get; set; } = 0;              // 0 = original (198)
+    public int NetPoleHeight { get; set; } = 0;        // 0 = original (91)
+    public int NetPoleBack { get; set; } = 0;          // 0 = original (61)
+
     public string GameExe { get; set; } = "";          // empty = auto-detect
     public string GameData { get; set; } = "";
 
@@ -64,6 +71,17 @@ public sealed class LauncherSettings
             args.Add(FormattableString.Invariant($"--present_fsr_sharpness_reduction={2.0 * (1.0 - s):0.00}"));
         else if (Upscaling == "cas")
             args.Add(FormattableString.Invariant($"--present_cas_additional_sharpness={s:0.00}"));
+
+        // Saved as all zero for the original net, else all set.
+        if (NetWidth > 0)
+        {
+            args.Add($"--goalnet_width={NetWidth}");
+            args.Add($"--goalnet_height={NetHeight}");
+            args.Add($"--goalnet_depth={NetDepth}");
+            args.Add($"--goalnet_roof={NetRoof}");
+            args.Add($"--goalnet_pole_height={NetPoleHeight}");
+            args.Add($"--goalnet_pole_back={NetPoleBack}");
+        }
 
         if (FrameRate <= 0)
         {

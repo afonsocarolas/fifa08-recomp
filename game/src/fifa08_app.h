@@ -11,6 +11,7 @@ REXCVAR_DEFINE_STRING(gpu_backend, "", "GPU", "Backend inside the GPU plugin: d3
 
 #include "crash_trace.h"
 #include "debug_hooks.h"
+#include "goalnet_patch.h"
 #include "keyboard_layout.h"
 #include "rdoc_capture.h"
 #include "touch_controls.h"
@@ -38,7 +39,7 @@ class Fifa08App : public rex::ReXApp {
     fifa08::keyboard::Apply();
   }
   // void OnLoadXexImage(std::string& xex_image) override {}
-  // void OnPostLoadXexImage() override {}
+  void OnPostLoadXexImage() override { fifa08::goalnet::Apply(); }
   void OnPostSetup() override {
     fifa08::StartTimedRenderDocCaptures();
     fifa08::watch::Start();

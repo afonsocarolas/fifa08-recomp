@@ -28,7 +28,8 @@ def main(xex, gen_dir, pattern):
     want = {a for a, _ in hits}
     lis_re = re.compile(r"// lis (r\d+),(-?\d+)")
     addi_re = re.compile(r"// addi (r\d+),(r\d+),(-?\d+)")
-    func_re = re.compile(r"DEFINE_REX_FUNC\((\w+)\)")
+    # ReXGlue codegen (DEFINE_REX_FUNC) or XenonRecomp (PPC_FUNC_IMPL(__imp__...)).
+    func_re = re.compile(r"(?:DEFINE_REX_FUNC\(|PPC_FUNC_IMPL\(__imp__)(\w+)\)")
     refs = {}
     for name in sorted(os.listdir(gen_dir)):
         if not name.endswith(".cpp"):

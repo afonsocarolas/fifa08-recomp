@@ -127,6 +127,23 @@ public partial class MainWindow : Window
         else
             StatusText.Text = $"Game files: {data}";
         PlayButton.IsEnabled = exe != null && data != null;
+        GoalNetsButton.IsEnabled = data != null;
+    }
+
+    void OnGoalNets(object sender, RoutedEventArgs e)
+    {
+        var (_, data) = FindGame();
+        if (data == null)
+            return;
+        try
+        {
+            new GoalNetWindow(settings) { Owner = this }.ShowDialog();
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show(this, ex.Message, "Could not open the goal net editor", MessageBoxButton.OK,
+                            MessageBoxImage.Error);
+        }
     }
 
     void OnChooseGameFolder(object sender, RoutedEventArgs e)

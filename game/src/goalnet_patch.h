@@ -1,0 +1,131 @@
+#pragma once
+
+// Goal net size. FIFA 08 ignores the stadium table's net fields and builds
+// both nets from two constants in its code (the match setup in sub_824B0F70
+// loads them; the pitch size sits next to them), in feet:
+//   0x8206354C  net height 8.202 ft (250 cm)
+//   0x82063550  net width 24.409 ft (744 cm)
+// They are read at boot, so they are patched right after the XEX is loaded.
+// Depth (7.5 ft = 229 cm) is a constant the pitch layout copies, so a wrapper
+// around that function (below) writes the new depth.
+//
+// Shape: the net is a cloth (sub_82826388 builds it) whose roof ends at the
+// roof depth (6.5 ft) and whose back reaches the ground one "bottom offset"
+// (1 ft) further out. sub_82825F60 then puts 4 support poles behind it,
+// 3 ft above the crossbar and 2 ft behind the bottom, and hangs the net
+// from them. Those 3 and 2 are shared constants, so the wrapper shifts the
+// net's own height and offset while the poles are made, then puts them back.
+//   --goalnet_width=1000 --goalnet_height=300 --goalnet_depth=300
+//   --goalnet_roof=150 --goalnet_pole_height=60 --goalnet_pole_back=40
+//   (centimetres, 0 = original)
+
+#include <cmath>
+#include <cstdint>
+#include <cstring>
+
+#include <rex/cvar.h>
+#include <rex/logging.h>
+#include <rex/memory/utils.h>
+#include <rex/ppc/context.h>
+#include <rex/ppc/func.h>
+#include <rex/system/kernel_state.h>
+
+REXCVAR_DEFINE_INT32(goalnet_width, 0, "Game", "Goal net width in cm (0 = original 744)");
+REXCVAR_DEFINE_INT32(goalnet_height, 0, "Game", "Goal net height in cm (0 = original 250)");
+REXCVAR_DEFINE_INT32(goalnet_depth, 0, "Game", "Goal net depth at the ground in cm (0 = original 229)");
+REXCVAR_DEFINE_INT32(goalnet_roof, 0, "Game", "Goal net roof depth in cm, at most the depth (0 = original: depth - 30)");
+REXCVAR_DEFINE_INT32(goalnet_pole_height, 0, "Game", "Net support poles: height above the crossbar in cm (0 = original 91)");
+REXCVAR_DEFINE_INT32(goalnet_pole_back, 0, "Game", "Net support poles: distance behind the net bottom in cm (0 = original 61)");
+
+namespace fifa08::goalnet {
+
+constexpr uint32_t kHeightAddr = 0x8206354C;
+constexpr uint32_t kWidthAddr = 0x82063550;
+constexpr float kCmPerFoot = 30.48f;
+
+inline float LoadBE(const uint8_t* p) {
+  uint32_t u = uint32_t(p[0]) << 24 | uint32_t(p[1]) << 16 | uint32_t(p[2]) << 8 | p[3];
+  float f;
+  std::memcpy(&f, &u, 4);
+  return f;
+}
+
+inline void StoreBE(uint8_t* p, float f) {
+  uint32_t u;
+  std::memcpy(&u, &f, 4);
+  p[0] = uint8_t(u >> 24); p[1] = uint8_t(u >> 16); p[2] = uint8_t(u >> 8); p[3] = uint8_t(u);
+}
+
+inline void Apply() {
+  int width = REXCVAR_GET(goalnet_width), height = REXCVAR_GET(goalnet_height);
+  if (width <= 0 && height <= 0)
+    return;
+  uint8_t* h = REX_KERNEL_MEMORY()->TranslateVirtual<uint8_t*>(kHeightAddr);
+  uint8_t* w = REX_KERNEL_MEMORY()->TranslateVirtual<uint8_t*>(kWidthAddr);
+  // Only patch the image this was worked out on.
+  if (std::abs(LoadBE(h) - 8.202f) > 0.001f || std::abs(LoadBE(w) - 24.409f) > 0.001f) {
+    REXLOG_WARN("goalnet: unexpected constants ({}, {}), not patching", LoadBE(h), LoadBE(w));
+    return;
+  }
+  rex::memory::PageAccess old;
+  rex::memory::Protect(h, 8, rex::memory::PageAccess::kReadWrite, &old);
+  if (height > 0)
+    StoreBE(h, height / kCmPerFoot);
+  if (width > 0)
+    StoreBE(w, width / kCmPerFoot);
+  rex::memory::Protect(h, 8, old);
+  REXLOG_INFO("goalnet: width {} cm, height {} cm", width > 0 ? width : 744, height > 0 ? height : 250);
+}
+
+}  // namespace fifa08::goalnet
+
+// Replaces the weak alias of the recompiled pitch-layout function, which
+// stores the net depth (7.5 ft, at +32 and +36) next to the pitch, box and
+// goal sizes.
+extern "C" REX_FUNC(__imp__sub_82663A00);
+extern "C" REX_FUNC(sub_82663A00) {
+  uint32_t pitch = ctx.r3.u32;
+  __imp__sub_82663A00(ctx, base);
+  if (int depth = REXCVAR_GET(goalnet_depth); depth > 0) {
+    float feet = depth / fifa08::goalnet::kCmPerFoot;
+    fifa08::goalnet::StoreBE(base + pitch + 32, feet);
+    fifa08::goalnet::StoreBE(base + pitch + 36, feet);
+    REXLOG_INFO("goalnet: depth {} cm", depth);
+  }
+}
+
+// Net builder. Settings struct in r4: +16 width, +20 height, +24 roof depth,
+// +80 bottom offset (the back's foot is at roof + offset), all in feet.
+extern "C" REX_FUNC(__imp__sub_82826388);
+extern "C" REX_FUNC(sub_82826388) {
+  using namespace fifa08::goalnet;
+  if (int roof = REXCVAR_GET(goalnet_roof); roof > 0) {
+    uint8_t* p = base + ctx.r4.u32;
+    float bottom = LoadBE(p + 24) + LoadBE(p + 80);
+    float r = std::fmin(roof / kCmPerFoot, bottom);
+    StoreBE(p + 24, r);
+    StoreBE(p + 80, bottom - r);
+  }
+  __imp__sub_82826388(ctx, base);
+}
+
+// Support poles. Net object in r3: +148 height, +208 bottom offset.
+extern "C" REX_FUNC(__imp__sub_82825F60);
+extern "C" REX_FUNC(sub_82825F60) {
+  using namespace fifa08::goalnet;
+  int pole_h = REXCVAR_GET(goalnet_pole_height), pole_b = REXCVAR_GET(goalnet_pole_back);
+  if (pole_h <= 0 && pole_b <= 0) {
+    __imp__sub_82825F60(ctx, base);
+    return;
+  }
+  uint8_t* h = base + ctx.r3.u32 + 148;
+  uint8_t* b = base + ctx.r3.u32 + 208;
+  float height = LoadBE(h), offset = LoadBE(b);
+  if (pole_h > 0)
+    StoreBE(h, height + pole_h / kCmPerFoot - 3.0f);
+  if (pole_b > 0)
+    StoreBE(b, offset + pole_b / kCmPerFoot - 2.0f);
+  __imp__sub_82825F60(ctx, base);
+  StoreBE(h, height);
+  StoreBE(b, offset);
+}
