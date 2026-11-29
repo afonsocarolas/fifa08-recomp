@@ -114,11 +114,14 @@
         <ColumnDefinition/>
         <ColumnDefinition Width="Auto"/>
         <ColumnDefinition Width="Auto"/>
+        <ColumnDefinition Width="Auto"/>
       </Grid.ColumnDefinitions>
       <TextBlock x:Name="StatusText" Style="{StaticResource Hint}" VerticalAlignment="Center" TextWrapping="Wrap"/>
-      <Button Grid.Column="1" Content="Choose game folder..." Padding="10,4" Margin="12,0,0,0"
+      <Button x:Name="OpenIsoButton" Grid.Column="1" Content="Open ISO..." Padding="10,4" Margin="12,0,0,0"
+              Click="OnOpenIso" Cursor="Hand"/>
+      <Button x:Name="ChooseFolderButton" Grid.Column="2" Content="Choose game folder..." Padding="10,4" Margin="8,0,0,0"
               Click="OnChooseGameFolder" Cursor="Hand"/>
-      <Button x:Name="GoalNetsButton" Grid.Column="2" Content="Goal nets..." Padding="10,4" Margin="8,0,0,0"
+      <Button x:Name="GoalNetsButton" Grid.Column="3" Content="Goal nets..." Padding="10,4" Margin="8,0,0,0"
               Click="OnGoalNets" Cursor="Hand"/>
     </Grid>
     <Button x:Name="PlayButton" Content="PLAY" Height="46" FontSize="18" FontWeight="Bold"

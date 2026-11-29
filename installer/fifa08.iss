@@ -33,7 +33,7 @@ WizardStyle=modern
 UninstallDisplayIcon={app}\FIFA08 Launcher.exe
 
 [Messages]
-WelcomeLabel2=This will install FIFA 08 Recomp [ver] on your computer.%n%nGame files are not included. You need your own FIFA 08 Xbox 360 disc files; after installing, open the launcher and choose the folder that has default.xex.
+WelcomeLabel2=This will install FIFA 08 Recomp [ver] on your computer.%n%nGame files are not included. You need your own FIFA 08 Xbox 360 disc files; after installing, open the launcher and press "Open ISO..." to pick your FIFA 08 disc image, or choose a folder that has default.xex.
 
 [Tasks]
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"

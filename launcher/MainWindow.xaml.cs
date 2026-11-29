@@ -2,6 +2,8 @@ using System;
 using System.Diagnostics;
 using System.Linq;
 using System.IO;
+using System.Threading;
+using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
 
@@ -10,6 +12,7 @@ namespace Fifa08Launcher;
 public partial class MainWindow : Window
 {
     readonly LauncherSettings settings = LauncherSettings.Load();
+    CancellationTokenSource? copying;  // set while game files are copied out of an ISO
 
     public MainWindow()
     {
@@ -123,7 +126,7 @@ public partial class MainWindow : Window
         if (exe == null)
             StatusText.Text = "fifa08.exe not found next to the launcher.";
         else if (data == null)
-            StatusText.Text = "Game files not found: choose the folder with your FIFA 08 disc files (the one with default.xex).";
+            StatusText.Text = "Game files not found: open your FIFA 08 ISO, or choose the folder with your disc files (the one with default.xex).";
         else
             StatusText.Text = $"Game files: {data}";
         PlayButton.IsEnabled = exe != null && data != null;
@@ -144,6 +147,98 @@ public partial class MainWindow : Window
             MessageBox.Show(this, ex.Message, "Could not open the goal net editor", MessageBoxButton.OK,
                             MessageBoxImage.Error);
         }
+    }
+
+    /// <summary>Copies the game files out of an Xbox 360 ISO into the Game folder next to the launcher.</summary>
+    async void OnOpenIso(object sender, RoutedEventArgs e)
+    {
+        var dialog = new Microsoft.Win32.OpenFileDialog
+        {
+            Title = "Open your FIFA 08 Xbox 360 disc image",
+            Filter = "Xbox 360 disc image (*.iso)|*.iso|All files|*.*",
+        };
+        if (dialog.ShowDialog(this) != true)
+            return;
+
+        XboxIso iso;
+        try
+        {
+            iso = new XboxIso(dialog.FileName);
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show(this, ex.Message, "Could not open the ISO", MessageBoxButton.OK, MessageBoxImage.Warning);
+            return;
+        }
+        using (iso)
+        {
+            if (!iso.Files.Any(f => f.Path.Equals("default.xex", StringComparison.OrdinalIgnoreCase)) ||
+                !iso.Files.Any(f => f.Path.Equals("data0.big", StringComparison.OrdinalIgnoreCase)))
+            {
+                MessageBox.Show(this, "This disc image is not FIFA 08 for Xbox 360.", "Wrong game",
+                                MessageBoxButton.OK, MessageBoxImage.Warning);
+                return;
+            }
+            string target = Path.Combine(AppContext.BaseDirectory, "Game");
+            long free = new DriveInfo(Path.GetPathRoot(Path.GetFullPath(target))!).AvailableFreeSpace;
+            if (free < iso.TotalSize + (200L << 20))
+            {
+                MessageBox.Show(this, $"The game needs {iso.TotalSize / 1e9:0.0} GB of free space on that drive, " +
+                                      $"there is {free / 1e9:0.0} GB.", "Not enough space",
+                                MessageBoxButton.OK, MessageBoxImage.Warning);
+                return;
+            }
+
+            copying = new CancellationTokenSource();
+            SetBusy(true);
+            var progress = new Progress<double>(p =>
+                StatusText.Text = $"Copying the game files out of the ISO... {p * 100:0}% (this takes a few minutes)");
+            try
+            {
+                var token = copying.Token;
+                await Task.Run(() => iso.ExtractTo(target, progress, token));
+                settings.GameData = target;
+                settings.Save();
+                UpdateStatus();
+                StatusText.Text = $"Done! Game files copied to {target}. Press Play.";
+            }
+            catch (OperationCanceledException)
+            {
+            }
+            catch (Exception ex)
+            {
+                UpdateStatus();
+                MessageBox.Show(this, ex.Message, "Could not copy the game files", MessageBoxButton.OK,
+                                MessageBoxImage.Error);
+            }
+            finally
+            {
+                copying = null;
+                SetBusy(false);
+            }
+        }
+    }
+
+    void SetBusy(bool busy)
+    {
+        OpenIsoButton.IsEnabled = ChooseFolderButton.IsEnabled = !busy;
+        if (busy)
+            PlayButton.IsEnabled = GoalNetsButton.IsEnabled = false;
+        else if (IsLoaded)
+            UpdateStatusButtons();
+    }
+
+    void UpdateStatusButtons()
+    {
+        var (exe, data) = FindGame();
+        PlayButton.IsEnabled = exe != null && data != null;
+        GoalNetsButton.IsEnabled = data != null;
+    }
+
+    protected override void OnClosing(System.ComponentModel.CancelEventArgs e)
+    {
+        copying?.Cancel();  // a half copy has no default.xex, so it is not taken for the game
+        base.OnClosing(e);
     }
 
     void OnChooseGameFolder(object sender, RoutedEventArgs e)
