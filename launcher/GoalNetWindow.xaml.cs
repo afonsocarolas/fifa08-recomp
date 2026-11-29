@@ -73,6 +73,16 @@ public partial class GoalNetWindow : Window
     string picturePath = "";
     string savedTexture;
     readonly List<(TextBox box, Limit limit, Func<int> get, Action<int> set)> fields;
+
+    // Softness: how many times per step the game pulls the net back into shape (3 = original).
+    static readonly (string name, int passes)[] Softness =
+    {
+        ("Very soft", 1), ("Soft", 2), ("Original", 3), ("Stiff", 6),
+    };
+    const int OriginalPasses = 3;
+    int SelectedPasses => SoftnessBox.SelectedIndex >= 0 ? Softness[SoftnessBox.SelectedIndex].passes : OriginalPasses;
+    void ShowSoftness(int passes) =>
+        SoftnessBox.SelectedIndex = Math.Max(0, Array.FindIndex(Softness, s => s.passes == (passes > 0 ? passes : OriginalPasses)));
     bool updatingBoxes;
 
     public GoalNetWindow(LauncherSettings settings, string dataFolder)
@@ -106,6 +116,8 @@ public partial class GoalNetWindow : Window
         choices.AddRange(NetTexture.StyleNames);
         choices.Add("My picture");
         TextureBox.ItemsSource = choices;
+        SoftnessBox.ItemsSource = Array.ConvertAll(Softness, s => s.name);
+        ShowSoftness(settings.NetSoftness);
         savedTexture = settings.NetTexture ?? "";
         ShowTextureChoice(savedTexture);
         StatusText.Text = IsOriginal ? "The original net is used." : "Your saved net is used in every match.";
@@ -113,7 +125,8 @@ public partial class GoalNetWindow : Window
 
     static int Saved(int value, Limit limit) => value > 0 ? value : limit.Original;
 
-    bool IsOriginal => fields.TrueForAll(f => f.get() == f.limit.Original) && TextureSetting == "";
+    bool IsOriginal => fields.TrueForAll(f => f.get() == f.limit.Original) && TextureSetting == "" &&
+                              SelectedPasses == OriginalPasses;
 
     /// <summary>The texture choice as saved in the settings.</summary>
     string TextureSetting
@@ -276,6 +289,7 @@ public partial class GoalNetWindow : Window
             savedTexture = texture;
         }
         settings.NetTexture = texture;
+        settings.NetSoftness = SelectedPasses == OriginalPasses ? 0 : SelectedPasses;
         bool original = IsOriginal;
         settings.NetWidth = original ? 0 : net.Width;
         settings.NetHeight = original ? 0 : net.Height;
@@ -296,6 +310,7 @@ public partial class GoalNetWindow : Window
             set(limit.Original);
         TextureBox.SelectedIndex = OriginalTexture;
         ShowTexture();
+        ShowSoftness(0);
         StatusText.Text = "Original net set. Click Save to keep it.";
     }
 }

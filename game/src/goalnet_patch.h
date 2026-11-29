@@ -18,10 +18,12 @@
 //   --goalnet_width=1000 --goalnet_height=300 --goalnet_depth=300
 //   --goalnet_roof=150 --goalnet_pole_height=60 --goalnet_pole_back=40
 //   (centimetres, 0 = original)
+// Softness: --goalnet_iterations=1 (very soft) .. 3 (original) .. stiffer.
 
 #include <cmath>
 #include <cstdint>
 #include <cstring>
+#include <algorithm>
 
 #include <rex/cvar.h>
 #include <rex/logging.h>
@@ -35,6 +37,7 @@ REXCVAR_DEFINE_INT32(goalnet_height, 0, "Game", "Goal net height in cm (0 = orig
 REXCVAR_DEFINE_INT32(goalnet_depth, 0, "Game", "Goal net depth at the ground in cm (0 = original 229)");
 REXCVAR_DEFINE_INT32(goalnet_roof, 0, "Game", "Goal net roof depth in cm, at most the depth (0 = original: depth - 30)");
 REXCVAR_DEFINE_INT32(goalnet_pole_height, 0, "Game", "Net support poles: height above the crossbar in cm (0 = original 91)");
+REXCVAR_DEFINE_INT32(goalnet_iterations, 0, "Game", "Goal net stiffness: shape passes per step, 1 = very soft, 3 = original (0 = original)");
 REXCVAR_DEFINE_INT32(goalnet_pole_back, 0, "Game", "Net support poles: distance behind the net bottom in cm (0 = original 61)");
 
 namespace fifa08::goalnet {
@@ -128,4 +131,18 @@ extern "C" REX_FUNC(sub_82825F60) {
   __imp__sub_82825F60(ctx, base);
   StoreBE(h, height);
   StoreBE(b, offset);
+}
+
+// Net physics setup (net class vtable slot 1, called once per net). It copies
+// the cloth tuning from attribdb; +32 is how many times per step the cloth is
+// pulled back into shape (3). Fewer passes make a softer, baggier net.
+extern "C" REX_FUNC(__imp__sub_8281E190);
+extern "C" REX_FUNC(sub_8281E190) {
+  __imp__sub_8281E190(ctx, base);
+  if (int passes = REXCVAR_GET(goalnet_iterations); passes > 0) {
+    uint8_t* p = base + ctx.r3.u32 + 32;
+    uint32_t v = uint32_t(std::min(passes, 20));
+    p[0] = uint8_t(v >> 24); p[1] = uint8_t(v >> 16); p[2] = uint8_t(v >> 8); p[3] = uint8_t(v);
+    REXLOG_INFO("goalnet: {} shape passes", v);
+  }
 }

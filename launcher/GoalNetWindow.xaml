@@ -25,19 +25,25 @@
         <ColumnDefinition Width="210"/>
       </Grid.ColumnDefinitions>
       <local:NetPreview x:Name="Preview"/>
-      <StackPanel Grid.Column="1" Margin="16,0,0,0">
-        <TextBlock Text="NET TEXTURE" FontWeight="Bold" Foreground="{StaticResource Accent}"/>
+      <ScrollViewer Grid.Column="1" Margin="16,0,0,0" VerticalScrollBarVisibility="Auto">
+      <StackPanel>
+        <TextBlock Text="NET SOFTNESS" FontWeight="Bold" Foreground="{StaticResource Accent}"/>
+        <TextBlock Style="{StaticResource Hint}" Margin="0,4,0,8" TextWrapping="Wrap"
+                   Text="How much the net bulges and swings when the ball goes in."/>
+        <ComboBox x:Name="SoftnessBox"/>
+        <TextBlock Text="NET TEXTURE" FontWeight="Bold" Foreground="{StaticResource Accent}" Margin="0,16,0,0"/>
         <TextBlock Style="{StaticResource Hint}" Margin="0,4,0,8" TextWrapping="Wrap"
                    Text="The colours and pictures on the net."/>
         <ComboBox x:Name="TextureBox" SelectionChanged="OnTextureChosen"/>
         <Button x:Name="PictureButton" Content="Choose picture..." Padding="10,4" Margin="0,8,0,0"
                 Click="OnChoosePicture" Cursor="Hand"/>
         <Border Margin="0,12,0,0" BorderBrush="{StaticResource Line}" BorderThickness="1" Background="#0E1412"
-                Width="192" Height="192" HorizontalAlignment="Left">
+                Width="160" Height="160" HorizontalAlignment="Left">
           <Image x:Name="TexturePreview" Stretch="Fill" RenderOptions.BitmapScalingMode="NearestNeighbor"/>
         </Border>
         <TextBlock x:Name="TextureNote" Style="{StaticResource Hint}" Margin="0,8,0,0" TextWrapping="Wrap"/>
       </StackPanel>
+      </ScrollViewer>
     </Grid>
 
     <TextBlock Grid.Row="3" Style="{StaticResource Hint}" Margin="0,8,0,0" TextWrapping="Wrap">
