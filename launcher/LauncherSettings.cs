@@ -24,6 +24,7 @@ public sealed class LauncherSettings
     public int NetRoof { get; set; } = 0;              // 0 = original (198)
     public int NetPoleHeight { get; set; } = 0;        // 0 = original (91)
     public int NetPoleBack { get; set; } = 0;          // 0 = original (61)
+    public string NetTexture { get; set; } = "";       // "" = original, "style:N" or "picture:<file>"
 
     public string GameExe { get; set; } = "";          // empty = auto-detect
     public string GameData { get; set; } = "";

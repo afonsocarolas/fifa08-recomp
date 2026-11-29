@@ -137,7 +137,7 @@ public partial class MainWindow : Window
             return;
         try
         {
-            new GoalNetWindow(settings) { Owner = this }.ShowDialog();
+            new GoalNetWindow(settings, data) { Owner = this }.ShowDialog();
         }
         catch (Exception ex)
         {

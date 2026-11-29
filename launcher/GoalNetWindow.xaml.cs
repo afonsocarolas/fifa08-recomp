@@ -1,9 +1,12 @@
 using System;
 using System.Collections.Generic;
 using System.ComponentModel;
+using System.Diagnostics;
+using System.IO;
 using System.Runtime.CompilerServices;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Media.Imaging;
 
 namespace Fifa08Launcher;
 
@@ -62,14 +65,21 @@ public partial class GoalNetWindow : Window
     }
 
     readonly LauncherSettings settings;
+    readonly string dataFolder;
     readonly NetSize net = new();
+
+    // Texture choice: the combo box lists "Original", the game's 8 net textures, then "My picture".
+    const int OriginalTexture = 0, PictureTexture = NetTexture.Count + 1;
+    string picturePath = "";
+    string savedTexture;
     readonly List<(TextBox box, Limit limit, Func<int> get, Action<int> set)> fields;
     bool updatingBoxes;
 
-    public GoalNetWindow(LauncherSettings settings)
+    public GoalNetWindow(LauncherSettings settings, string dataFolder)
     {
         InitializeComponent();
         this.settings = settings;
+        this.dataFolder = dataFolder;
         fields = new()
         {
             (WidthBox, WidthLimit, () => net.Width, v => net.Width = v),
@@ -91,12 +101,132 @@ public partial class GoalNetWindow : Window
         net.PropertyChanged += (_, _) => ShowValuesInBoxes();
         Preview.Show(net);
         ShowValuesInBoxes();
+
+        var choices = new List<string> { "Original (each stadium's own)" };
+        choices.AddRange(NetTexture.StyleNames);
+        choices.Add("My picture");
+        TextureBox.ItemsSource = choices;
+        savedTexture = settings.NetTexture ?? "";
+        ShowTextureChoice(savedTexture);
         StatusText.Text = IsOriginal ? "The original net is used." : "Your saved net is used in every match.";
     }
 
     static int Saved(int value, Limit limit) => value > 0 ? value : limit.Original;
 
-    bool IsOriginal => fields.TrueForAll(f => f.get() == f.limit.Original);
+    bool IsOriginal => fields.TrueForAll(f => f.get() == f.limit.Original) && TextureSetting == "";
+
+    /// <summary>The texture choice as saved in the settings.</summary>
+    string TextureSetting
+    {
+        get
+        {
+            int i = TextureBox.SelectedIndex;
+            if (i <= OriginalTexture)
+                return "";
+            if (i == PictureTexture)
+                return picturePath.Length > 0 ? "picture:" + picturePath : "";
+            return $"style:{i - 1}";
+        }
+    }
+
+    void ShowTextureChoice(string setting)
+    {
+        if (setting.StartsWith("style:") && int.TryParse(setting[6..], out int n) && n >= 0 && n < NetTexture.Count)
+            TextureBox.SelectedIndex = n + 1;
+        else if (setting.StartsWith("picture:"))
+        {
+            picturePath = setting[8..];
+            TextureBox.SelectedIndex = PictureTexture;
+        }
+        else
+            TextureBox.SelectedIndex = OriginalTexture;
+        ShowTexture();
+    }
+
+    void OnTextureChosen(object sender, SelectionChangedEventArgs e)
+    {
+        if (!IsLoaded)
+            return;
+        if (TextureBox.SelectedIndex == PictureTexture && picturePath.Length == 0)
+        {
+            OnChoosePicture(sender, e);
+            return;
+        }
+        ShowTexture();
+    }
+
+    void OnChoosePicture(object sender, RoutedEventArgs e)
+    {
+        var dialog = new Microsoft.Win32.OpenFileDialog
+        {
+            Title = "Choose a picture for the nets",
+            Filter = "Pictures|*.png;*.jpg;*.jpeg;*.bmp;*.gif|All files|*.*",
+        };
+        if (dialog.ShowDialog(this) == true)
+            picturePath = dialog.FileName;
+        TextureBox.SelectedIndex = picturePath.Length > 0 ? PictureTexture : OriginalTexture;
+        ShowTexture();
+    }
+
+    static BitmapSource LoadPicture(string path)
+    {
+        var bmp = new BitmapImage();
+        bmp.BeginInit();
+        bmp.CacheOption = BitmapCacheOption.OnLoad;  // don't keep the file open
+        bmp.UriSource = new Uri(path);
+        bmp.EndInit();
+        bmp.Freeze();
+        return bmp;
+    }
+
+    /// <summary>The 8 texture files for the current choice (null = the game's own).</summary>
+    byte[][]? BuildTextures()
+    {
+        int choice = TextureBox.SelectedIndex;
+        if (choice <= OriginalTexture || (choice == PictureTexture && picturePath.Length == 0))
+            return null;
+        var textures = new byte[NetTexture.Count][];
+        if (choice == PictureTexture)
+        {
+            var picture = LoadPicture(picturePath);
+            for (int n = 0; n < NetTexture.Count; n++)
+                textures[n] = NetTexture.Encode(NetTexture.Original(dataFolder, n), picture);
+        }
+        else
+        {
+            byte[] style = NetTexture.Original(dataFolder, choice - 1);
+            for (int n = 0; n < NetTexture.Count; n++)
+                textures[n] = style;
+        }
+        return textures;
+    }
+
+    void ShowTexture()
+    {
+        try
+        {
+            int choice = TextureBox.SelectedIndex;
+            PictureButton.Content = choice == PictureTexture ? "Choose another picture..." : "Choose picture...";
+            if (choice <= OriginalTexture)
+            {
+                TexturePreview.Source = NetTexture.Decode(NetTexture.Original(dataFolder, 0));
+                TextureNote.Text = "Each stadium keeps its own net (white, striped...). Shown: the white one.";
+            }
+            else
+            {
+                TexturePreview.Source = NetTexture.Decode(BuildTextures()![0]);
+                TextureNote.Text = choice == PictureTexture
+                    ? $"{Path.GetFileName(picturePath)}, squeezed to 128 x 128 like the game's own. " +
+                      "The top part covers the roof, the lower part the back and sides."
+                    : "Every net uses this texture, the practice arena too.";
+            }
+        }
+        catch (Exception ex)
+        {
+            TexturePreview.Source = null;
+            TextureNote.Text = $"Could not show the texture: {ex.Message}";
+        }
+    }
 
     void ShowValuesInBoxes()
     {
@@ -126,6 +256,26 @@ public partial class GoalNetWindow : Window
             }
         }
         ShowValuesInBoxes();  // e.g. a roof longer than the depth was cut back
+        string texture = TextureSetting;
+        if (texture != savedTexture || texture.StartsWith("picture:"))
+        {
+            if (Process.GetProcessesByName("fifa08").Length > 0)
+            {
+                StatusText.Text = "Close FIFA 08 first: the game keeps the texture file open while it runs.";
+                return;
+            }
+            try
+            {
+                NetTexture.WriteMod(dataFolder, BuildTextures());
+            }
+            catch (Exception ex)
+            {
+                StatusText.Text = $"Could not save the texture: {ex.Message}";
+                return;
+            }
+            savedTexture = texture;
+        }
+        settings.NetTexture = texture;
         bool original = IsOriginal;
         settings.NetWidth = original ? 0 : net.Width;
         settings.NetHeight = original ? 0 : net.Height;
@@ -144,6 +294,8 @@ public partial class GoalNetWindow : Window
         net.Depth = DepthLimit.Original;
         foreach (var (_, limit, _, set) in fields)
             set(limit.Original);
+        TextureBox.SelectedIndex = OriginalTexture;
+        ShowTexture();
         StatusText.Text = "Original net set. Click Save to keep it.";
     }
 }

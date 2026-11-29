@@ -13,6 +13,7 @@ REXCVAR_DEFINE_STRING(gpu_backend, "", "GPU", "Backend inside the GPU plugin: d3
 #include "debug_hooks.h"
 #include "goalnet_patch.h"
 #include "keyboard_layout.h"
+#include "mod_archive.h"
 #include "rdoc_capture.h"
 #include "touch_controls.h"
 #include "write_watch.h"
@@ -51,13 +52,12 @@ class Fifa08App : public rex::ReXApp {
   // std::unique_ptr<rex::ui::AchievementNotificationDialog>
   // CreateAchievementNotificationDialog() override;
   // void OnShutdown() override {}
-#ifdef __ANDROID__
-  // The default config path is next to libmain.so, which is read-only on
-  // Android; keep it with the user data instead.
   void OnConfigurePaths(rex::PathConfig& paths) override {
+    fifa08::mods::DataRoot() = paths.game_data_root;  // to find data7.bh
+#ifdef __ANDROID__
+    // The default config path is next to libmain.so, which is read-only on
+    // Android; keep it with the user data instead.
     if (!paths.user_data_root.empty()) paths.config_path = paths.user_data_root / "fifa08.toml";
-  }
-#else
-  // void OnConfigurePaths(rex::PathConfig& paths) override {}
 #endif
+  }
 };

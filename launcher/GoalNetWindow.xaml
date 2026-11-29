@@ -2,7 +2,7 @@
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:local="clr-namespace:Fifa08Launcher"
-        Title="Goal Net Editor" Width="940" Height="760" MinWidth="640" MinHeight="480"
+        Title="Goal Net Editor" Width="1100" Height="780" MinWidth="640" MinHeight="480"
         WindowStartupLocation="CenterOwner"
         Background="{StaticResource Bg}" Foreground="{StaticResource Text}" FontSize="13">
   <Grid Margin="20">
@@ -17,9 +17,28 @@
 
     <TextBlock Text="GOAL NETS" FontSize="22" FontWeight="Bold"/>
     <TextBlock Grid.Row="1" Style="{StaticResource Hint}" Margin="0,4,0,12"
-               Text="Pick the goal size and net shape for every match. Sizes are in centimetres. The game files are not changed: the size is passed to the game when you press Play."/>
+               Text="Pick the goal size, net shape and net texture for every match. Sizes are in centimetres. The game files are not changed: the size goes to the game when you press Play, the texture into a mod file (data7.big)."/>
 
-    <local:NetPreview x:Name="Preview" Grid.Row="2"/>
+    <Grid Grid.Row="2">
+      <Grid.ColumnDefinitions>
+        <ColumnDefinition/>
+        <ColumnDefinition Width="210"/>
+      </Grid.ColumnDefinitions>
+      <local:NetPreview x:Name="Preview"/>
+      <StackPanel Grid.Column="1" Margin="16,0,0,0">
+        <TextBlock Text="NET TEXTURE" FontWeight="Bold" Foreground="{StaticResource Accent}"/>
+        <TextBlock Style="{StaticResource Hint}" Margin="0,4,0,8" TextWrapping="Wrap"
+                   Text="The colours and pictures on the net."/>
+        <ComboBox x:Name="TextureBox" SelectionChanged="OnTextureChosen"/>
+        <Button x:Name="PictureButton" Content="Choose picture..." Padding="10,4" Margin="0,8,0,0"
+                Click="OnChoosePicture" Cursor="Hand"/>
+        <Border Margin="0,12,0,0" BorderBrush="{StaticResource Line}" BorderThickness="1" Background="#0E1412"
+                Width="192" Height="192" HorizontalAlignment="Left">
+          <Image x:Name="TexturePreview" Stretch="Fill" RenderOptions.BitmapScalingMode="NearestNeighbor"/>
+        </Border>
+        <TextBlock x:Name="TextureNote" Style="{StaticResource Hint}" Margin="0,8,0,0" TextWrapping="Wrap"/>
+      </StackPanel>
+    </Grid>
 
     <TextBlock Grid.Row="3" Style="{StaticResource Hint}" Margin="0,8,0,0" TextWrapping="Wrap">
       Drag the handles: <Run Foreground="#3B82F6" Text="●"/> width   <Run Foreground="#F59E0B" Text="●"/> height
@@ -74,7 +93,7 @@
       </Grid.ColumnDefinitions>
       <TextBlock x:Name="StatusText" Style="{StaticResource Hint}" VerticalAlignment="Center" Margin="0"
                  TextWrapping="Wrap"/>
-      <Button Grid.Column="1" Content="Original size" Padding="14,6" Margin="12,0,0,0"
+      <Button Grid.Column="1" Content="Original net" Padding="14,6" Margin="12,0,0,0"
               Click="OnRestore" Cursor="Hand"/>
       <Button Grid.Column="2" Content="SAVE" Padding="22,6" Margin="12,0,0,0" FontWeight="Bold"
               Background="{StaticResource Accent}" Foreground="#14171C" BorderThickness="0"
