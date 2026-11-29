@@ -37,7 +37,7 @@ REXCVAR_DEFINE_INT32(goalnet_height, 0, "Game", "Goal net height in cm (0 = orig
 REXCVAR_DEFINE_INT32(goalnet_depth, 0, "Game", "Goal net depth at the ground in cm (0 = original 229)");
 REXCVAR_DEFINE_INT32(goalnet_roof, 0, "Game", "Goal net roof depth in cm, at most the depth (0 = original: depth - 30)");
 REXCVAR_DEFINE_INT32(goalnet_pole_height, 0, "Game", "Net support poles: height above the crossbar in cm (0 = original 91)");
-REXCVAR_DEFINE_INT32(goalnet_iterations, 0, "Game", "Goal net stiffness: shape passes per step, 1 = very soft, 3 = original (0 = original)");
+REXCVAR_DEFINE_DOUBLE(goalnet_iterations, 0, "Game", "Goal net stiffness: shape passes per step, 1 = very soft, 3 = original, 20 = stiffest (0 = original)");
 REXCVAR_DEFINE_INT32(goalnet_pole_back, 0, "Game", "Net support poles: distance behind the net bottom in cm (0 = original 61)");
 
 namespace fifa08::goalnet {
@@ -136,13 +136,43 @@ extern "C" REX_FUNC(sub_82825F60) {
 // Net physics setup (net class vtable slot 1, called once per net). It copies
 // the cloth tuning from attribdb; +32 is how many times per step the cloth is
 // pulled back into shape (3). Fewer passes make a softer, baggier net.
+// Between whole numbers (1.5), the net's contact step (slot 4, sub_82820A40)
+// gets the higher count on that share of the calls (1, 2, 1, 2...). Below 1
+// some calls get 0 passes; much below 1 (0.7) the net stretches a little more
+// on every hit and ends up torn apart, so the launcher stops at 0.98.
+namespace fifa08::goalnet {
+inline void SetPasses(uint8_t* base, uint32_t net, uint32_t v) {
+  uint8_t* p = base + net + 32;
+  p[0] = uint8_t(v >> 24); p[1] = uint8_t(v >> 16); p[2] = uint8_t(v >> 8); p[3] = uint8_t(v);
+}
+inline double Passes() { return std::clamp(REXCVAR_GET(goalnet_iterations), 0.0, 20.0); }
+inline constexpr uint32_t kNetVtable = 0x820DA5B4;
+}  // namespace fifa08::goalnet
+
 extern "C" REX_FUNC(__imp__sub_8281E190);
 extern "C" REX_FUNC(sub_8281E190) {
+  using namespace fifa08::goalnet;
   __imp__sub_8281E190(ctx, base);
-  if (int passes = REXCVAR_GET(goalnet_iterations); passes > 0) {
-    uint8_t* p = base + ctx.r3.u32 + 32;
-    uint32_t v = uint32_t(std::min(passes, 20));
-    p[0] = uint8_t(v >> 24); p[1] = uint8_t(v >> 16); p[2] = uint8_t(v >> 8); p[3] = uint8_t(v);
-    REXLOG_INFO("goalnet: {} shape passes", v);
+  if (double passes = Passes(); passes > 0) {
+    SetPasses(base, ctx.r3.u32, uint32_t(std::max(1.0, std::floor(passes))));
+    REXLOG_INFO("goalnet: {} shape passes", passes);
   }
+}
+
+extern "C" REX_FUNC(__imp__sub_82820A40);
+extern "C" REX_FUNC(sub_82820A40) {
+  using namespace fifa08::goalnet;
+  double passes = Passes();
+  if (passes > 0 && passes != std::floor(passes)) {
+    uint8_t* vt = base + ctx.r3.u32;
+    uint32_t vtable = uint32_t(vt[0]) << 24 | uint32_t(vt[1]) << 16 | uint32_t(vt[2]) << 8 | vt[3];
+    if (vtable == kNetVtable) {
+      static thread_local double share = 0;
+      share += passes - std::floor(passes);
+      uint32_t v = uint32_t(std::floor(passes));
+      if (share >= 1) { share -= 1; ++v; }
+      SetPasses(base, ctx.r3.u32, v);
+    }
+  }
+  __imp__sub_82820A40(ctx, base);
 }

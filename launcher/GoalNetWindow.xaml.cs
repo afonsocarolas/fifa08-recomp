@@ -75,14 +75,38 @@ public partial class GoalNetWindow : Window
     readonly List<(TextBox box, Limit limit, Func<int> get, Action<int> set)> fields;
 
     // Softness: how many times per step the game pulls the net back into shape (3 = original).
-    static readonly (string name, int passes)[] Softness =
+    static readonly (string name, double passes)[] Softness =
     {
         ("Very soft", 1), ("Soft", 2), ("Original", 3), ("Stiff", 6),
     };
-    const int OriginalPasses = 3;
-    int SelectedPasses => SoftnessBox.SelectedIndex >= 0 ? Softness[SoftnessBox.SelectedIndex].passes : OriginalPasses;
-    void ShowSoftness(int passes) =>
-        SoftnessBox.SelectedIndex = Math.Max(0, Array.FindIndex(Softness, s => s.passes == (passes > 0 ? passes : OriginalPasses)));
+    const double OriginalPasses = 3, MinPasses = 0.98, MaxPasses = 20;
+    int CustomSoftness => Softness.Length;  // the last combo box entry, "Custom"
+
+    /// <summary>The chosen passes, or 0 if the custom number is not valid.</summary>
+    double SelectedPasses
+    {
+        get
+        {
+            int i = SoftnessBox.SelectedIndex;
+            if (i == CustomSoftness)
+                return double.TryParse(CustomSoftnessBox.Text.Replace(',', '.'), System.Globalization.NumberStyles.Float,
+                                       System.Globalization.CultureInfo.InvariantCulture, out double v) &&
+                       v >= MinPasses && v <= MaxPasses ? v : 0;
+            return i >= 0 ? Softness[i].passes : OriginalPasses;
+        }
+    }
+
+    void ShowSoftness(double passes)
+    {
+        if (passes <= 0)
+            passes = OriginalPasses;
+        int i = Array.FindIndex(Softness, s => s.passes == passes);
+        CustomSoftnessBox.Text = passes.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture);
+        SoftnessBox.SelectedIndex = i >= 0 ? i : CustomSoftness;
+    }
+
+    void OnSoftnessChosen(object sender, SelectionChangedEventArgs e) =>
+        CustomSoftnessPanel.Visibility = SoftnessBox.SelectedIndex == CustomSoftness ? Visibility.Visible : Visibility.Collapsed;
     bool updatingBoxes;
 
     public GoalNetWindow(LauncherSettings settings, string dataFolder)
@@ -116,7 +140,8 @@ public partial class GoalNetWindow : Window
         choices.AddRange(NetTexture.StyleNames);
         choices.Add("My picture");
         TextureBox.ItemsSource = choices;
-        SoftnessBox.ItemsSource = Array.ConvertAll(Softness, s => s.name);
+        var softnessChoices = new List<string>(Array.ConvertAll(Softness, s => s.name)) { "Custom" };
+        SoftnessBox.ItemsSource = softnessChoices;
         ShowSoftness(settings.NetSoftness);
         savedTexture = settings.NetTexture ?? "";
         ShowTextureChoice(savedTexture);
@@ -267,6 +292,11 @@ public partial class GoalNetWindow : Window
                 StatusText.Text = $"{limit.Name} must be {limit.Min}-{limit.Max} cm.";
                 return;
             }
+        }
+        if (SelectedPasses == 0)
+        {
+            StatusText.Text = $"Custom softness must be {MinPasses}-{MaxPasses}.";
+            return;
         }
         ShowValuesInBoxes();  // e.g. a roof longer than the depth was cut back
         string texture = TextureSetting;

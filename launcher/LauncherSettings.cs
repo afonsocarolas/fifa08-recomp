@@ -24,7 +24,7 @@ public sealed class LauncherSettings
     public int NetRoof { get; set; } = 0;              // 0 = original (198)
     public int NetPoleHeight { get; set; } = 0;        // 0 = original (91)
     public int NetPoleBack { get; set; } = 0;          // 0 = original (61)
-    public int NetSoftness { get; set; } = 0;          // net shape passes per step, 0 = original (3); fewer = softer
+    public double NetSoftness { get; set; } = 0;          // net shape passes per step, 0 = original (3); fewer = softer
     public string NetTexture { get; set; } = "";       // "" = original, "style:N" or "picture:<file>"
 
     public string GameExe { get; set; } = "";          // empty = auto-detect
@@ -85,7 +85,7 @@ public sealed class LauncherSettings
             args.Add($"--goalnet_pole_back={NetPoleBack}");
         }
         if (NetSoftness > 0)
-            args.Add($"--goalnet_iterations={NetSoftness}");
+            args.Add(FormattableString.Invariant($"--goalnet_iterations={NetSoftness:0.##}"));
 
         if (FrameRate <= 0)
         {

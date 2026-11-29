@@ -30,7 +30,12 @@
         <TextBlock Text="NET SOFTNESS" FontWeight="Bold" Foreground="{StaticResource Accent}"/>
         <TextBlock Style="{StaticResource Hint}" Margin="0,4,0,8" TextWrapping="Wrap"
                    Text="How much the net bulges and swings when the ball goes in."/>
-        <ComboBox x:Name="SoftnessBox"/>
+        <ComboBox x:Name="SoftnessBox" SelectionChanged="OnSoftnessChosen"/>
+        <StackPanel x:Name="CustomSoftnessPanel" Margin="0,8,0,0" Visibility="Collapsed">
+          <TextBox x:Name="CustomSoftnessBox" Width="60" HorizontalAlignment="Left"/>
+          <TextBlock Style="{StaticResource Hint}" Margin="0,4,0,0" TextWrapping="Wrap"
+                     Text="0.98 = softest, 3 = original, 20 = stiffest. Decimals are fine (1.5)."/>
+        </StackPanel>
         <TextBlock Text="NET TEXTURE" FontWeight="Bold" Foreground="{StaticResource Accent}" Margin="0,16,0,0"/>
         <TextBlock Style="{StaticResource Hint}" Margin="0,4,0,8" TextWrapping="Wrap"
                    Text="The colours and pictures on the net."/>
