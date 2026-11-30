@@ -17,6 +17,7 @@ public sealed class LauncherSettings
     public int Sharpness { get; set; } = 80;           // 0..100
 
     public int FrameRate { get; set; } = 60;           // 0 = unlimited
+    public int Beginner { get; set; } = 0;             // steps below Amateur when Amateur is picked, 0 = off
 
     public int NetWidth { get; set; } = 0;             // goal net size in cm, 0 = original (744)
     public int NetHeight { get; set; } = 0;            // 0 = original (250)
@@ -86,6 +87,8 @@ public sealed class LauncherSettings
         }
         if (NetSoftness > 0)
             args.Add(FormattableString.Invariant($"--goalnet_iterations={NetSoftness:0.##}"));
+        if (Beginner > 0)
+            args.Add($"--difficulty_beginner={Math.Clamp(Beginner, 1, 4)}");
 
         if (FrameRate <= 0)
         {

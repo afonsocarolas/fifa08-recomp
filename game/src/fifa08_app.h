@@ -11,6 +11,7 @@ REXCVAR_DEFINE_STRING(gpu_backend, "", "GPU", "Backend inside the GPU plugin: d3
 
 #include "crash_trace.h"
 #include "debug_hooks.h"
+#include "difficulty_patch.h"
 #include "goalnet_patch.h"
 #include "keyboard_layout.h"
 #include "mod_archive.h"

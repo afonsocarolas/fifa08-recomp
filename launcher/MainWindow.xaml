@@ -106,6 +106,19 @@
             </Grid>
           </StackPanel>
         </Border>
+
+        <Border Style="{StaticResource Card}">
+          <StackPanel>
+            <TextBlock Text="BEGINNER DIFFICULTY" Style="{StaticResource Section}"/>
+            <ComboBox x:Name="BeginnerBox" HorizontalAlignment="Left">
+              <ComboBoxItem Content="Off (original)" Tag="0"/>
+              <ComboBoxItem Content="Beginner" Tag="1"/>
+              <ComboBoxItem Content="Very easy" Tag="2"/>
+            </ComboBox>
+            <TextBlock Style="{StaticResource Hint}"
+                       Text="When you pick Amateur in the game, the computer plays even easier. The menu still says Amateur."/>
+          </StackPanel>
+        </Border>
       </StackPanel>
     </Grid>
 

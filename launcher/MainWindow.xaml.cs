@@ -36,6 +36,7 @@ public partial class MainWindow : Window
         (settings.Upscaling switch { "bilinear" => UpBilinear, "cas" => UpCas, _ => UpFsr }).IsChecked = true;
         SharpnessSlider.Value = settings.Sharpness;
         SelectByTag(FrameRateBox, settings.FrameRate);
+        SelectByTag(BeginnerBox, settings.Beginner);
     }
 
     void SaveFromControls()
@@ -47,6 +48,7 @@ public partial class MainWindow : Window
         settings.Upscaling = UpBilinear.IsChecked == true ? "bilinear" : UpCas.IsChecked == true ? "cas" : "fsr";
         settings.Sharpness = (int)SharpnessSlider.Value;
         settings.FrameRate = int.Parse((FrameRateBox.SelectedItem as ComboBoxItem)?.Tag as string ?? "60");
+        settings.Beginner = int.Parse((BeginnerBox.SelectedItem as ComboBoxItem)?.Tag as string ?? "0");
         settings.Save();
     }
 
