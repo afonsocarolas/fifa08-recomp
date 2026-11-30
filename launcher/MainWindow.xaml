@@ -121,6 +121,9 @@
                 <ComboBoxItem Content="Lava" Tag="2"/>
                 <ComboBoxItem Content="Desert" Tag="3"/>
                 <ComboBoxItem Content="Neon" Tag="4"/>
+                <ComboBoxItem Content="Candy" Tag="5"/>
+                <ComboBoxItem Content="Night sky" Tag="6"/>
+                <ComboBoxItem Content="Retro" Tag="7"/>
               </ComboBox>
             </Grid>
           </StackPanel>
@@ -186,6 +189,18 @@
                 <ComboBoxItem Content="Turbo (150%)" Tag="150"/>
               </ComboBox>
             </Grid>
+            <Grid Margin="0,8,0,0">
+              <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="80"/>
+                <ColumnDefinition/>
+              </Grid.ColumnDefinitions>
+              <TextBlock Text="Crowd" VerticalAlignment="Center"/>
+              <ComboBox x:Name="CrowdBox" Grid.Column="1" HorizontalAlignment="Left" MinWidth="140"
+                        SelectionChanged="OnCrowdChosen">
+                <ComboBoxItem Content="FIFA (original)" Tag="0"/>
+                <ComboBoxItem Content="PES 6 (from your PES 6 ISO)" Tag="1"/>
+              </ComboBox>
+            </Grid>
           </StackPanel>
         </Border>
 
@@ -212,6 +227,7 @@
         <ColumnDefinition Width="Auto"/>
         <ColumnDefinition Width="Auto"/>
         <ColumnDefinition Width="Auto"/>
+        <ColumnDefinition Width="Auto"/>
       </Grid.ColumnDefinitions>
       <TextBlock x:Name="StatusText" Style="{StaticResource Hint}" VerticalAlignment="Center" TextWrapping="Wrap"/>
       <Button x:Name="OpenIsoButton" Grid.Column="1" Content="Open ISO..." Padding="10,4" Margin="12,0,0,0"
@@ -220,6 +236,8 @@
               Click="OnChooseGameFolder" Cursor="Hand"/>
       <Button x:Name="GoalNetsButton" Grid.Column="3" Content="Goal nets..." Padding="10,4" Margin="8,0,0,0"
               Click="OnGoalNets" Cursor="Hand"/>
+      <Button x:Name="RelaxButton" Grid.Column="4" Content="Relax..." Padding="10,4" Margin="8,0,0,0"
+              Click="OnRelax" Cursor="Hand"/>
     </Grid>
     <Button x:Name="PlayButton" Content="PLAY" Height="46" FontSize="18" FontWeight="Bold"
             Background="{StaticResource Accent}" Foreground="#14171C" BorderThickness="0"

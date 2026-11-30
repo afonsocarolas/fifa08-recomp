@@ -25,6 +25,9 @@ public static class BallTexture
         ("Pink", 255, 105, 180),
         ("Black", 60, 60, 60),
         ("Rainbow", 0, 0, 0),  // stripes of every colour across the texture
+        // Added later: kept after Rainbow so saved choices keep their index.
+        ("Gold", 255, 196, 40),
+        ("Silver", 205, 210, 220),
     };
 
     static bool IsRainbow(byte r, byte g, byte b) => r == 0 && g == 0 && b == 0;

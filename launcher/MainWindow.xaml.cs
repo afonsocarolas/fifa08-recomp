@@ -12,6 +12,7 @@ namespace Fifa08Launcher;
 public partial class MainWindow : Window
 {
     readonly LauncherSettings settings = LauncherSettings.Load();
+    bool loaded;  // controls filled in (so picking in them is the player's doing)
     CancellationTokenSource? copying;  // set while game files are copied out of an ISO
 
     public MainWindow()
@@ -43,6 +44,8 @@ public partial class MainWindow : Window
         SelectByTag(BallBounceBox, settings.BallBounce);
         SelectByTag(GravityBox, settings.Gravity);
         SelectByTag(GameSpeedBox, settings.GameSpeed);
+        SelectByTag(CrowdBox, settings.Crowd);
+        loaded = true;
         SelectByTag(PitchBox, settings.PitchTheme);
         BallSizeBox.SelectedItem = BallSizeBox.Items.OfType<ComboBoxItem>()
                                        .FirstOrDefault(i => int.Parse((string)i.Tag) == settings.BallSize)
@@ -64,6 +67,7 @@ public partial class MainWindow : Window
         settings.BallBounce = int.Parse((BallBounceBox.SelectedItem as ComboBoxItem)?.Tag as string ?? "0");
         settings.Gravity = int.Parse((GravityBox.SelectedItem as ComboBoxItem)?.Tag as string ?? "0");
         settings.GameSpeed = int.Parse((GameSpeedBox.SelectedItem as ComboBoxItem)?.Tag as string ?? "0");
+        settings.Crowd = int.Parse((CrowdBox.SelectedItem as ComboBoxItem)?.Tag as string ?? "0");
         settings.PitchTheme = int.Parse((PitchBox.SelectedItem as ComboBoxItem)?.Tag as string ?? "0");
         settings.Save();
     }
@@ -94,6 +98,46 @@ public partial class MainWindow : Window
     {
         box.SelectedItem = box.Items.OfType<ComboBoxItem>().FirstOrDefault(i => Convert.ToInt32(i.Tag) == value)
                            ?? box.Items[0];
+    }
+
+    /// <summary>
+    /// The PES 6 crowd is made from the player's own PES 6 ISO, once, on this
+    /// PC (game files folder\pes_local). Nothing of PES 6 comes with the launcher.
+    /// </summary>
+    void OnCrowdChosen(object sender, SelectionChangedEventArgs e)
+    {
+        if (!loaded || (CrowdBox.SelectedItem as ComboBoxItem)?.Tag as string != "1")
+            return;
+        var (_, data) = FindGame();
+        if (data == null || File.Exists(PesCrowd.OutputPath(data)))
+            return;
+        var dialog = new Microsoft.Win32.OpenFileDialog
+        {
+            Title = "Open your PES 6 (Xbox 360) disc image",
+            Filter = "Xbox 360 disc image (*.iso)|*.iso|All files|*.*",
+        };
+        if (dialog.ShowDialog(this) != true)
+        {
+            SelectByTag(CrowdBox, 0);
+            return;
+        }
+        try
+        {
+            Cursor = System.Windows.Input.Cursors.Wait;
+            StatusText.Text = "Making the PES 6 crowd sound...";
+            PesCrowd.Build(dialog.FileName, data);
+            StatusText.Text = "PES 6 crowd ready. Press Play.";
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show(this, ex.Message, "Could not make the PES 6 crowd", MessageBoxButton.OK,
+                            MessageBoxImage.Warning);
+            SelectByTag(CrowdBox, 0);
+        }
+        finally
+        {
+            Cursor = null;
+        }
     }
 
     void OnModeChanged(object sender, RoutedEventArgs e)
@@ -166,6 +210,8 @@ public partial class MainWindow : Window
                             MessageBoxImage.Error);
         }
     }
+
+    void OnRelax(object sender, RoutedEventArgs e) => new RelaxWindow { Owner = this }.Show();
 
     /// <summary>Copies the game files out of an Xbox 360 ISO into the Game folder next to the launcher.</summary>
     async void OnOpenIso(object sender, RoutedEventArgs e)

@@ -49,7 +49,7 @@ REXCVAR_DEFINE_INT32(ball_size, 0, "Game", "Ball size in percent of the original
 REXCVAR_DEFINE_INT32(gravity, 0, "Game", "Gravity in percent of the original (17 = Moon, 0 = original)");
 REXCVAR_DEFINE_INT32(ball_bounce, 0, "Game", "Ball bounciness in percent of the original (0 = original)");
 REXCVAR_DEFINE_BOOL(ice_pitch, false, "Game", "Ice pitch: almost no grass friction, the ball slides on");
-REXCVAR_DEFINE_INT32(pitch_theme, 0, "Game", "Pitch colours: 0 = original, 1 = ice, 2 = lava, 3 = desert, 4 = neon");
+REXCVAR_DEFINE_INT32(pitch_theme, 0, "Game", "Pitch colours: 0 = original, 1 = ice, 2 = lava, 3 = desert, 4 = neon, 5 = candy, 6 = night sky, 7 = retro");
 REXCVAR_DEFINE_INT32(game_speed, 0, "Game", "Match speed in percent (50 = slow motion, 0 = original)");
 
 namespace fifa08::ball {
@@ -117,6 +117,9 @@ inline constexpr Theme kThemes[] = {
     {{0.95f, 0.20f, 0.03f}, {0.25f, 0.04f, 0.02f}},  // 2 lava: glowing red, dark cracks
     {{0.88f, 0.66f, 0.38f}, {0.72f, 0.52f, 0.30f}},  // 3 desert sand
     {{0.85f, 0.12f, 0.95f}, {0.15f, 0.90f, 1.0f}},   // 4 neon: purple, cyan
+    {{1.0f, 0.45f, 0.75f}, {1.0f, 0.85f, 0.95f}},   // 5 candy: pink, white sugar
+    {{0.06f, 0.10f, 0.35f}, {0.75f, 0.80f, 1.0f}},  // 6 night sky: deep blue, starry spots
+    {{0.55f, 0.55f, 0.28f}, {0.62f, 0.50f, 0.32f}},  // 7 retro: faded olive, worn brown
 };
 inline const Theme* PitchTheme() {
   int t = REXCVAR_GET(pitch_theme);

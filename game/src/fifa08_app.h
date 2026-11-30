@@ -10,6 +10,7 @@
 REXCVAR_DEFINE_STRING(gpu_backend, "", "GPU", "Backend inside the GPU plugin: d3d12 or vulkan (empty = any)");
 
 #include "ball_patch.h"
+#include "crowd_patch.h"
 #include "crash_trace.h"
 #include "debug_hooks.h"
 #include "difficulty_patch.h"

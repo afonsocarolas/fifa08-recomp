@@ -113,6 +113,15 @@ public sealed class XboxIso : IDisposable
         }
     }
 
+    /// <summary>A piece of one file (offset relative to the file's start).</summary>
+    public byte[] Read(FileEntry file, long offset, int count)
+    {
+        var buffer = new byte[Math.Max(0, (int)Math.Min(count, file.Size - offset))];
+        stream.Position = file.Offset + offset;
+        ReadExactly(buffer);
+        return buffer;
+    }
+
     void ReadExactly(byte[] buffer)
     {
         for (int got = 0, n; got < buffer.Length; got += n)

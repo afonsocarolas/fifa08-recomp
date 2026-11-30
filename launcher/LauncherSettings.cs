@@ -21,6 +21,7 @@ public sealed class LauncherSettings
     public int BallBounce { get; set; } = 0;           // percent of the original bounciness, 0 = original
     public int Gravity { get; set; } = 0;              // percent of the original gravity (17 = Moon), 0 = original
     public int GameSpeed { get; set; } = 0;            // match speed percent, 0 = original
+    public int Crowd { get; set; } = 0;                // 0 FIFA's crowd, 1 PES 6's (built from the player's ISO)
     public int PitchTheme { get; set; } = 0;           // 0 normal, 1 ice (slides too), 2 lava, 3 desert, 4 neon
     public int PitchThemeWritten { get; set; } = 0;    // the theme data7's grass texture is made for
     public int BallColor { get; set; } = 0;           // BallTexture.Colors index, 0 = original
@@ -106,7 +107,9 @@ public sealed class LauncherSettings
         if (PitchTheme == 1)
             args.Add("--ice_pitch=true");
         if (PitchTheme > 0)
-            args.Add($"--pitch_theme={Math.Clamp(PitchTheme, 1, 4)}");
+            args.Add($"--pitch_theme={Math.Clamp(PitchTheme, 1, 7)}");
+        if (Crowd == 1 && File.Exists(PesCrowd.OutputPath(gameData)))
+            args.Add($"--crowd_pcm={PesCrowd.OutputPath(gameData)}");
         if (Beginner > 0)
             args.Add($"--difficulty_beginner={Math.Clamp(Beginner, 1, 6)}");
 
