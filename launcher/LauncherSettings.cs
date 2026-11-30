@@ -18,6 +18,7 @@ public sealed class LauncherSettings
 
     public int FrameRate { get; set; } = 60;           // 0 = unlimited
     public int Beginner { get; set; } = 0;             // steps below Amateur when Amateur is picked, 0 = off
+    public int CpuTeam { get; set; } = 1;              // team the computer plays (for its weaker keeper): 0 home, 1 away
 
     public int NetWidth { get; set; } = 0;             // goal net size in cm, 0 = original (744)
     public int NetHeight { get; set; } = 0;            // 0 = original (250)
@@ -88,7 +89,10 @@ public sealed class LauncherSettings
         if (NetSoftness > 0)
             args.Add(FormattableString.Invariant($"--goalnet_iterations={NetSoftness:0.##}"));
         if (Beginner > 0)
+        {
             args.Add($"--difficulty_beginner={Math.Clamp(Beginner, 1, 4)}");
+            args.Add($"--difficulty_cpu_team={(CpuTeam == 0 ? 0 : 1)}");
+        }
 
         if (FrameRate <= 0)
         {

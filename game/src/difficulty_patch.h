@@ -9,8 +9,10 @@
 // up in small tables with one entry per level. Beginner sets the number below
 // 0 while Amateur is chosen, so the tables carry on past Amateur.
 //   --difficulty_beginner=1   one step below Amateur (2 = two steps, 0 = off)
-// The game's menu still says "Amateur".
+// The game's menu still says "Amateur". The computer's keeper also reacts
+// slower (below); the launcher says which team the computer plays.
 
+#include <chrono>
 #include <cmath>
 #include <cstdint>
 #include <cstring>
@@ -42,14 +44,22 @@ inline uint32_t LoadU32(const uint8_t* p) {
   return uint32_t(p[0]) << 24 | uint32_t(p[1]) << 16 | uint32_t(p[2]) << 8 | p[3];
 }
 
+inline bool amateur = false;  // Amateur picked for the current match
+
 // AI object in `ai`: +20 team (0 home, 1 away), +32 skill object (+0 = skill).
 inline void Apply(uint8_t* base, uint32_t ai) {
   double steps = std::fmin(REXCVAR_GET(difficulty_beginner), 4.0);
-  if (steps <= 0 || ai == 0)
+  if (ai == 0)
     return;
   uint32_t skill = LoadU32(base + ai + 32);
-  if (skill == 0 || Load(base + skill) != 0.0f)
-    return;  // only when Amateur is chosen
+  if (skill == 0)
+    return;
+  float now = Load(base + skill);
+  amateur = now <= 0.0f;
+  if (now != 0.0f)
+    return;  // only when Amateur is chosen (and not done yet)
+  if (steps <= 0)
+    return;
   float value = float(-0.25 * steps);
   Store(base + skill, value);
   REXLOG_INFO("difficulty: Beginner for team {} (skill {})", LoadU32(base + ai + 20), value);
@@ -71,6 +81,38 @@ extern "C" REX_FUNC(sub_828CCA88) {
   uint32_t ai = ctx.r3.u32;
   __imp__sub_828CCA88(ctx, base);
   fifa08::difficulty::Apply(base, ai);
+}
+
+// The computer's keeper reacts slower. The keeper AI has a debug switch
+// "STUPID_GOALIE" (a bit per team: 1 home, 2 away) that it reads through the
+// tuning lookup sub_822877A8(registry, key, 1) every frame. With the key at
+// 0x820C1A54 (sub_82756AA8) set, the keeper keeps his last decision instead
+// of making a new one that frame; the other key (0x820C1BB0, sub_8275C0F0)
+// makes him wander the pitch and is left alone. Setting the first one for
+// part of each second makes him late: 0.7 s for Beginner, 0.9 s for Very
+// easy (0.6 s still saved everything; 1 s freezes him). Only for the team the launcher says the computer plays.
+REXCVAR_DEFINE_INT32(difficulty_cpu_team, 1, "Game", "Team the computer plays, for the Beginner keeper: 0 = home, 1 = away");
+
+REXCVAR_DEFINE_DOUBLE(difficulty_keeper_late, 0, "Game", "Share of each second the computer keeper keeps his last decision (0 = by level)");
+
+extern "C" REX_FUNC(__imp__sub_822877A8);
+extern "C" REX_FUNC(sub_822877A8) {
+  uint32_t key = ctx.r4.u32;
+  __imp__sub_822877A8(ctx, base);
+  double steps = REXCVAR_GET(difficulty_beginner);
+  if (key != 0x820C1A54 || steps <= 0 || !fifa08::difficulty::amateur)
+    return;
+  // Frames by the clock (both keepers ask every frame, so a call count would
+  // land on the same keeper's turn each time).
+  auto ms = std::chrono::duration_cast<std::chrono::milliseconds>(
+                std::chrono::steady_clock::now().time_since_epoch()).count();
+  double late = REXCVAR_GET(difficulty_keeper_late);
+  if (late <= 0)
+    late = steps >= 2 ? 0.9 : 0.7;
+  // In one stretch per second, so a shot during it really is late (frames
+  // here and there do nothing: he still decides many times a second).
+  if (uint32_t(ms % 1000) < uint32_t(late * 1000))
+    ctx.r3.u64 = ctx.r3.u32 | (REXCVAR_GET(difficulty_cpu_team) == 0 ? 1u : 2u);
 }
 
 // Table lookup: f1 skill 0..1, r4 table of r5 floats, one per level; returns
