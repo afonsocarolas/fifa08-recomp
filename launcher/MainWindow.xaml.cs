@@ -43,7 +43,7 @@ public partial class MainWindow : Window
         SelectByTag(BallBounceBox, settings.BallBounce);
         SelectByTag(GravityBox, settings.Gravity);
         SelectByTag(GameSpeedBox, settings.GameSpeed);
-        SelectByTag(PitchBox, settings.IcePitch ? 1 : 0);
+        SelectByTag(PitchBox, settings.PitchTheme);
         BallSizeBox.SelectedItem = BallSizeBox.Items.OfType<ComboBoxItem>()
                                        .FirstOrDefault(i => int.Parse((string)i.Tag) == settings.BallSize)
                                    ?? BallSizeBox.Items[1];
@@ -64,7 +64,7 @@ public partial class MainWindow : Window
         settings.BallBounce = int.Parse((BallBounceBox.SelectedItem as ComboBoxItem)?.Tag as string ?? "0");
         settings.Gravity = int.Parse((GravityBox.SelectedItem as ComboBoxItem)?.Tag as string ?? "0");
         settings.GameSpeed = int.Parse((GameSpeedBox.SelectedItem as ComboBoxItem)?.Tag as string ?? "0");
-        settings.IcePitch = (PitchBox.SelectedItem as ComboBoxItem)?.Tag as string == "1";
+        settings.PitchTheme = int.Parse((PitchBox.SelectedItem as ComboBoxItem)?.Tag as string ?? "0");
         settings.Save();
     }
 
@@ -308,13 +308,13 @@ public partial class MainWindow : Window
                 Cursor = null;
             }
         }
-        if (settings.IcePitch != settings.IcePitchWritten)
+        if (settings.PitchTheme != settings.PitchThemeWritten)
         {
             try
             {
-                StatusText.Text = "Freezing the pitch...";
-                BallTexture.WritePitchMod(data, settings.IcePitch);
-                settings.IcePitchWritten = settings.IcePitch;
+                StatusText.Text = "Painting the pitch...";
+                BallTexture.WritePitchMod(data, settings.PitchTheme);
+                settings.PitchThemeWritten = settings.PitchTheme;
                 settings.Save();
             }
             catch (Exception ex)

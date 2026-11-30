@@ -237,7 +237,16 @@ public static class BallTexture
     }
 
     /// <summary>Puts icy copies of the grass colour in data7 (false removes them), keeping other files.</summary>
-    public static void WritePitchMod(string dataFolder, bool ice)
+    /// <summary>Brightness only (light grey), so the game's grass colour (themed in the game) shows.</summary>
+    static int Bright(int c)
+    {
+        double r = ((c >> 11) & 31) * 255 / 31.0, g = ((c >> 5) & 63) * 255 / 63.0, b = (c & 31) * 255 / 31.0;
+        double v = 150 + 100 * Math.Clamp((0.3 * r + 0.59 * g + 0.11 * b - 20) / 110, 0, 1);
+        return (int)(v * 31 / 255 + 0.5) << 11 | (int)(v * 63 / 255 + 0.5) << 5 | (int)(v * 31 / 255 + 0.5);
+    }
+
+    /// <summary>theme 0 removes the grass texture copies; 1 ice (blue-white), others light grey.</summary>
+    public static void WritePitchMod(string dataFolder, int theme)
     {
         string path = Path.Combine(dataFolder, BigArchive.ModArchive);
         var files = new List<(string, byte[])>();
@@ -245,7 +254,7 @@ public static class BallTexture
             foreach (var e in BigArchive.Entries(path))
                 if (!IsPitch(e.Name))
                     files.Add((e.Name, BigArchive.Read(path, e)));
-        if (ice)
+        if (theme > 0)
         {
             var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             for (int n = 0; n <= 6; n++)
@@ -258,7 +267,7 @@ public static class BallTexture
                         seen.Add(e.Name))
                     {
                         byte[] data = BigArchive.Read(big, e);
-                        if (Recolor(data, Ice))
+                        if (Recolor(data, theme == 1 ? Ice : Bright))
                             files.Add((e.Name, data));
                     }
             }

@@ -27,11 +27,12 @@
 // Ice pitch (physics): the field's two materials (short and long grass, picked by
 // angle) are each a bounciness splat then three more numbers, most likely
 // the friction: 0.55 0.1 0.025 and 0.15 0.1 0.017. Ice makes them tiny.
-//   --ice_pitch=true
+//   --ice_pitch=true   (the sliding)   --pitch_theme=1..4   (the look: ice, lava, desert, neon)
 
 #include <algorithm>
 #include <chrono>
 #include <cmath>
+#include <iterator>
 #include <cstdint>
 #include <cstring>
 #include <thread>
@@ -48,6 +49,7 @@ REXCVAR_DEFINE_INT32(ball_size, 0, "Game", "Ball size in percent of the original
 REXCVAR_DEFINE_INT32(gravity, 0, "Game", "Gravity in percent of the original (17 = Moon, 0 = original)");
 REXCVAR_DEFINE_INT32(ball_bounce, 0, "Game", "Ball bounciness in percent of the original (0 = original)");
 REXCVAR_DEFINE_BOOL(ice_pitch, false, "Game", "Ice pitch: almost no grass friction, the ball slides on");
+REXCVAR_DEFINE_INT32(pitch_theme, 0, "Game", "Pitch colours: 0 = original, 1 = ice, 2 = lava, 3 = desert, 4 = neon");
 REXCVAR_DEFINE_INT32(game_speed, 0, "Game", "Match speed in percent (50 = slow motion, 0 = original)");
 
 namespace fifa08::ball {
@@ -106,12 +108,32 @@ inline void PatchNetConstant() {
   }
 }
 
-// Ice pitch look: see the top of the file.
+// Pitch themes (the look; see the top of the file): the grass and dirt
+// colours put in. Stadium lights are warm, so the colours lean cool.
+struct Theme { float grass[3], dirt[3]; };
+inline constexpr Theme kThemes[] = {
+    {{0, 0, 0}, {0, 0, 0}},                   // 0 none
+    {{0.62f, 0.80f, 1.0f}, {0.75f, 0.88f, 1.0f}},  // 1 ice
+    {{0.95f, 0.20f, 0.03f}, {0.25f, 0.04f, 0.02f}},  // 2 lava: glowing red, dark cracks
+    {{0.88f, 0.66f, 0.38f}, {0.72f, 0.52f, 0.30f}},  // 3 desert sand
+    {{0.85f, 0.12f, 0.95f}, {0.15f, 0.90f, 1.0f}},   // 4 neon: purple, cyan
+};
+inline const Theme* PitchTheme() {
+  int t = REXCVAR_GET(pitch_theme);
+  return t >= 1 && t < int(std::size(kThemes)) ? &kThemes[t] : nullptr;
+}
+inline bool IsThemed(const uint8_t* c, const Theme& t) {
+  return Load(c) == t.grass[0] && Load(c + 4) == t.grass[1];
+}
+inline void PutColor(uint8_t* c, const float* rgb) {
+  Store(c, rgb[0]); Store(c + 4, rgb[1]); Store(c + 8, rgb[2]);
+}
+
 // attribdb (data/attribdb/attribdb.bin, unpacked) stays loaded whole; it
 // holds the grass colours of every stadium and lighting, which the game mixes
 // into the pitch material each frame. Found by its first bytes; every green
 // colour in it (alpha 1, g > r > b) becomes icy, once.
-inline void IceAttribdb(uint8_t* p, uint64_t len, uint32_t guest) {
+inline void IceAttribdb(uint8_t* p, uint64_t len, uint32_t guest, const Theme& th) {
   static constexpr uint8_t kHeader[16] = {0x53, 0x74, 0x72, 0x45, 0x00, 0x00, 0x3A, 0x00,
                                           0x6E, 0x65, 0x77, 0x73, 0x68, 0x61, 0x64, 0x6F};  // "StrE" .. "newshado"
   static uint32_t done_at = 0;
@@ -119,23 +141,27 @@ inline void IceAttribdb(uint8_t* p, uint64_t len, uint32_t guest) {
   for (uint64_t o = 0; o + kSize <= len; o += 16) {
     if (p[o] != 0x53 || std::memcmp(p + o, kHeader, 16) != 0)
       continue;
-    if (done_at == guest + uint32_t(o) && Load(p + o + 0x24AC0) == 0.62f)
+    if (done_at == guest + uint32_t(o) && IsThemed(p + o + 0x24AC0, th))
       return;  // this copy is done (0x24AC0: the practice arena's grass)
     int n = 0;
     for (uint64_t v = o; v + 16 <= o + kSize; v += 16) {
       float r = Load(p + v), g = Load(p + v + 4), b = Load(p + v + 8), w = Load(p + v + 12);
       if (w == 1.0f && g > r && r > b && b >= 0 && g >= 0.3f && g <= 0.85f && g - b > 0.15f) {
-        Store(p + v, 0.62f); Store(p + v + 4, 0.80f); Store(p + v + 8, 1.0f);
+        PutColor(p + v, th.grass);
         n++;
       }
     }
     done_at = guest + uint32_t(o);
-    REXLOG_INFO("ball: attribdb at {:08X}: {} grass colours icy", done_at, n);
+    REXLOG_INFO("ball: attribdb at {:08X}: {} grass colours themed", done_at, n);
     return;
   }
 }
 
 inline void IceScan() {
+  const Theme* theme = PitchTheme();
+  if (!theme)
+    return;
+  const Theme& th = *theme;
   // The pitch material's colour block, found by its shape: (1, 3, -10, 0),
   // (x, 3, 0, 0.5) with x 0.5 in the arena and 0.43 in stadiums, (1, 1, 1, 1),
   // diffCoeff, then grassColor (+0x40) and dirtColor (+0x50). Each stadium
@@ -157,15 +183,14 @@ inline void IceScan() {
     uint64_t end = uint64_t(info.base_address) + info.region_size;
     if (info.state & rex::memory::kMemoryAllocationCommit) {
       uint8_t* p = memory->TranslateVirtual<uint8_t*>(uint32_t(addr));
-      IceAttribdb(p, end - addr, uint32_t(addr));
+      IceAttribdb(p, end - addr, uint32_t(addr), th);
       for (uint64_t o = 0; o + 0x60 <= end - addr; o += 16) {  // vectors are 16-byte aligned
         // attribdb's pitch settings (one per stadium and lighting): (25, 18,
         // 8, 0), then grassColor and dirtColor, each with alpha 1.
         if (p[o] == 0x41 && std::memcmp(p + o, kMarker, 16) == 0 && Load(p + o + 28) == 1.0f &&
-            Load(p + o + 44) == 1.0f && !(Load(p + o + 16) == 0.62f && Load(p + o + 20) == 0.80f)) {
-          uint8_t* g = p + o + 16;
-          Store(g, 0.62f); Store(g + 4, 0.80f); Store(g + 8, 1.0f);
-          Store(g + 16, 0.75f); Store(g + 20, 0.88f); Store(g + 24, 1.0f);
+            Load(p + o + 44) == 1.0f && !IsThemed(p + o + 16, th)) {
+          PutColor(p + o + 16, th.grass);
+          PutColor(p + o + 32, th.dirt);
           found++;
           continue;
         }
@@ -173,12 +198,11 @@ inline void IceScan() {
             std::memcmp(p + o + 32, kOnes, 16) != 0 || Load(p + o + 20) != 3.0f || Load(p + o + 28) != 0.5f)
           continue;
         uint8_t* grass = p + o + 0x40;
-        if (Load(grass) == 0.62f && Load(grass + 4) == 0.80f)
+        if (IsThemed(grass, th))
           continue;  // done already
-        Store(grass, 0.62f); Store(grass + 4, 0.80f); Store(grass + 8, 1.0f);  // blue: lights are warm
-        if (Load(grass + 16) > 0.0f) {  // dirt, when the block has one
-          Store(grass + 16, 0.75f); Store(grass + 20, 0.88f); Store(grass + 24, 1.0f);
-        }
+        PutColor(grass, th.grass);
+        if (Load(grass + 16) > 0.0f)  // dirt, when the block has one
+          PutColor(grass + 16, th.dirt);
         found++;
       }
     }
@@ -187,12 +211,12 @@ inline void IceScan() {
   static int logged = 0;
   if (found && logged < 5) {  // the game keeps rebuilding them; log the first few
     logged++;
-    REXLOG_INFO("ball: made {} pitch materials icy", found);
+    REXLOG_INFO("ball: themed {} pitch materials", found);
   }
 }
 
 inline void StartIceWatch() {
-  if (!REXCVAR_GET(ice_pitch))
+  if (!PitchTheme())
     return;
   std::thread([] {
     for (;;) {
