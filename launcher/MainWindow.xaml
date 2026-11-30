@@ -109,6 +109,17 @@
                 <ComboBoxItem Content="Heavy (200%)" Tag="200"/>
               </ComboBox>
             </Grid>
+            <Grid Margin="0,8,0,0">
+              <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="80"/>
+                <ColumnDefinition/>
+              </Grid.ColumnDefinitions>
+              <TextBlock Text="Pitch" VerticalAlignment="Center"/>
+              <ComboBox x:Name="PitchBox" Grid.Column="1" HorizontalAlignment="Left" MinWidth="140">
+                <ComboBoxItem Content="Normal" Tag="0"/>
+                <ComboBoxItem Content="Ice (the ball slides)" Tag="1"/>
+              </ComboBox>
+            </Grid>
           </StackPanel>
         </Border>
       </StackPanel>

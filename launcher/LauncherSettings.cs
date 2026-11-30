@@ -21,6 +21,8 @@ public sealed class LauncherSettings
     public int BallBounce { get; set; } = 0;           // percent of the original bounciness, 0 = original
     public int Gravity { get; set; } = 0;              // percent of the original gravity (17 = Moon), 0 = original
     public int GameSpeed { get; set; } = 0;            // match speed percent, 0 = original
+    public bool IcePitch { get; set; } = false;        // almost no grass friction, icy grass texture
+    public bool IcePitchWritten { get; set; } = false; // whether data7 holds the icy grass now
     public int BallColor { get; set; } = 0;           // BallTexture.Colors index, 0 = original
     public int BallColorWritten { get; set; } = 0;     // the colour the balls in data7 have now
     public int Beginner { get; set; } = 0;            // steps below Amateur when Amateur is picked, 0 = off
@@ -101,6 +103,8 @@ public sealed class LauncherSettings
             args.Add($"--gravity={Math.Clamp(Gravity, 5, 300)}");
         if (GameSpeed > 0 && GameSpeed != 100)
             args.Add($"--game_speed={Math.Clamp(GameSpeed, 25, 200)}");
+        if (IcePitch)
+            args.Add("--ice_pitch=true");
         if (Beginner > 0)
             args.Add($"--difficulty_beginner={Math.Clamp(Beginner, 1, 6)}");
 

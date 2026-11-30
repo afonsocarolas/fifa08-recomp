@@ -24,7 +24,36 @@ public static class BallTexture
         ("Purple", 150, 60, 230),
         ("Pink", 255, 105, 180),
         ("Black", 60, 60, 60),
+        ("Rainbow", 0, 0, 0),  // stripes of every colour across the texture
     };
+
+    static bool IsRainbow(byte r, byte g, byte b) => r == 0 && g == 0 && b == 0;
+
+    /// <summary>A bright colour for hue 0..1 (red, yellow, green, cyan, blue, magenta).</summary>
+    static (byte, byte, byte) Hue(double h)
+    {
+        h = (h % 1 + 1) % 1 * 6;
+        int i = (int)h;
+        double f = h - i;
+        byte up = (byte)(255 * f), down = (byte)(255 * (1 - f));
+        return i switch
+        {
+            0 => (255, up, 0), 1 => (down, 255, 0), 2 => (0, 255, up),
+            3 => (0, down, 255), 4 => (up, 0, 255), _ => (255, 0, down),
+        };
+    }
+
+    /// <summary>Xenos XGAddress2DTiledOffset for 8-byte DXT1 blocks (as in NetTexture).</summary>
+    static int TiledOffset(int x, int y, int width)
+    {
+        const int b = 3;
+        int alignedWidth = (width + 31) & ~31;
+        int macro = ((x >> 5) + (y >> 5) * (alignedWidth >> 5)) << (b + 7);
+        int micro = ((x & 7) + ((y & 6) << 2)) << b;
+        int offset = macro + ((micro & ~15) << 1) + (micro & 15) + ((y & 8) << (3 + b)) + ((y & 1) << 4);
+        return ((offset & ~511) << 3) + ((offset & 448) << 2) + (offset & 63) + ((y & 16) << 7) +
+               (((((y & 8) >> 2) + (x >> 3)) & 3) << 6);
+    }
 
     static bool IsBall(string name) =>
         name.StartsWith("data/sceneassets/ball/ball_", StringComparison.OrdinalIgnoreCase) &&
@@ -50,7 +79,11 @@ public static class BallTexture
     static uint D(byte[] b, int at) => (uint)(b[at] << 24 | b[at + 1] << 16 | b[at + 2] << 8 | b[at + 3]);
 
     /// <summary>Tints the colour map of one (unpacked) ball file; false if it is not laid out as expected.</summary>
-    static bool Tint(byte[] rx2, byte r, byte g, byte b)
+    static bool Tint(byte[] rx2, byte r, byte g, byte b) =>
+        Recolor(rx2, IsRainbow(r, g, b) ? null : c => Mul(c, r, g, b));
+
+    /// <summary>Maps every block of the first (DXT1) texture; null = rainbow by position.</summary>
+    static bool Recolor(byte[] rx2, Func<int, int>? map)
     {
         // Fetch constants follow 0xffff0000 0xffff0000; the first is the colour map.
         var fetches = new List<int>();
@@ -71,12 +104,40 @@ public static class BallTexture
         int end = Math.Min(rx2.Length, start + level0 + level0 / 2);
         if (start <= 0 || start >= end)
             return false;
-        for (int at = start; at + 8 <= end; at += 8)
-            TintBlock(rx2, at, swap, r, g, b);
+        if (map != null)
+        {
+            for (int at = start; at + 8 <= end; at += 8)
+                MapBlock(rx2, at, swap, map);
+            return true;
+        }
+        // Rainbow: the top level by position (the hue runs across the texture,
+        // three times), the small mips after it by block number.
+        var done = new bool[(end - start) / 8];
+        int bw = w / 4, bh = h / 4;
+        for (int by = 0; by < bh; by++)
+            for (int bx = 0; bx < bw; bx++)
+            {
+                int at = start + (bw >= 32 ? TiledOffset(bx, by, bw) : (by * bw + bx) * 8);
+                if (at + 8 > end || done[(at - start) / 8])
+                    continue;
+                var (cr, cg, cb) = Hue(3.0 * bx / bw);
+                TintBlock(rx2, at, swap, cr, cg, cb);
+                done[(at - start) / 8] = true;
+            }
+        for (int k = 0; k < done.Length; k++)
+            if (!done[k])
+            {
+                var (cr, cg, cb) = Hue(k / 64.0);
+                TintBlock(rx2, start + k * 8, swap, cr, cg, cb);
+            }
         return true;
     }
 
-    static void TintBlock(byte[] d, int at, bool swap, byte r, byte g, byte b)
+    static void TintBlock(byte[] d, int at, bool swap, byte r, byte g, byte b) =>
+        MapBlock(d, at, swap, c => Mul(c, r, g, b));
+
+    /// <summary>Maps both end colours (RGB565) of one DXT1 block, keeping its mode.</summary>
+    static void MapBlock(byte[] d, int at, bool swap, Func<int, int> map)
     {
         // DXT1 is little-endian words (c0, c1, indices low, indices high); the
         // Xenos 16-bit swap stores each word big-endian.
@@ -88,7 +149,7 @@ public static class BallTexture
         }
         int c0 = U16(at), c1 = U16(at + 2);
         bool fourColor = c0 > c1;
-        int n0 = Mul(c0, r, g, b), n1 = Mul(c1, r, g, b);
+        int n0 = map(c0), n1 = map(c1);
         bool flip = false;
         if (fourColor && n0 <= n1)
         {
@@ -142,6 +203,64 @@ public static class BallTexture
                 byte[] data = BigArchive.Read(archive, entry);
                 if (Tint(data, r, g, b))
                     files.Add((name, data));
+            }
+        }
+        if (files.Count == 0)
+        {
+            File.Delete(path);
+            File.Delete(Path.ChangeExtension(path, ".bh"));
+            return;
+        }
+        BigArchive.Write(path, files);
+    }
+
+    // ---- Ice pitch: the grass colour (data/sceneassets/pitch/pitchcolor_N_textures.rx2,
+    // one 512x512 DXT1 "grass_color") mapped by brightness onto icy blue-white.
+
+    const string PitchLines = "data/sceneassets/pitch/pitch_common_textures.rx2";  // first: grass_pitchlines
+
+    // The lines texture is no longer changed (painting it red made the lines
+    // vanish: the shader reads it as a mask), but an old copy in data7 is
+    // still recognised so it gets removed.
+    static bool IsPitch(string name) =>
+        name.Equals(PitchLines, StringComparison.OrdinalIgnoreCase) ||
+        name.StartsWith("data/sceneassets/pitch/pitchcolor_", StringComparison.OrdinalIgnoreCase) &&
+        name.EndsWith("_textures.rx2", StringComparison.OrdinalIgnoreCase);
+
+    static int Ice(int c)
+    {
+        double r = ((c >> 11) & 31) * 255 / 31.0, g = ((c >> 5) & 63) * 255 / 63.0, b = (c & 31) * 255 / 31.0;
+        double t = Math.Clamp((0.3 * r + 0.59 * g + 0.11 * b - 20) / 110, 0, 1);
+        // Clearly blue: stadium lights are warm (the practice arena's turn white yellow).
+        double R = 90 + 110 * t, G = 150 + 80 * t, B = 230 + 25 * t;
+        return (int)(R * 31 / 255 + 0.5) << 11 | (int)(G * 63 / 255 + 0.5) << 5 | (int)(B * 31 / 255 + 0.5);
+    }
+
+    /// <summary>Puts icy copies of the grass colour in data7 (false removes them), keeping other files.</summary>
+    public static void WritePitchMod(string dataFolder, bool ice)
+    {
+        string path = Path.Combine(dataFolder, BigArchive.ModArchive);
+        var files = new List<(string, byte[])>();
+        if (File.Exists(path))
+            foreach (var e in BigArchive.Entries(path))
+                if (!IsPitch(e.Name))
+                    files.Add((e.Name, BigArchive.Read(path, e)));
+        if (ice)
+        {
+            var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            for (int n = 0; n <= 6; n++)
+            {
+                string big = Path.Combine(dataFolder, $"data{n}.big");
+                if (!File.Exists(big))
+                    continue;
+                foreach (var e in BigArchive.Entries(big))
+                    if (IsPitch(e.Name) && !e.Name.Equals(PitchLines, StringComparison.OrdinalIgnoreCase) &&
+                        seen.Add(e.Name))
+                    {
+                        byte[] data = BigArchive.Read(big, e);
+                        if (Recolor(data, Ice))
+                            files.Add((e.Name, data));
+                    }
             }
         }
         if (files.Count == 0)

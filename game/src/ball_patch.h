@@ -16,10 +16,25 @@
 // Match speed: the game runs on the guest clock, so scaling it
 // (Clock::set_guest_time_scalar) makes everything slower or faster.
 //   --game_speed=50   percent (0 or 100 = original)
+// Ice pitch (look): the grass shader's colours come from attribdb (one set
+// for every pitch): pitch_grassColor 0.4308 0.4487 0.2244, pitch_dirtColor
+// 0.6 0.5244 0.33 (in the practice arena; each stadium and lighting has its
+// own, mixed into the pitch material every frame by code not found yet). So
+// with Ice on a thread looks in guest memory every 2 s: attribdb's grass
+// colours and the pitch materials' colour blocks become icy. The launcher
+// also brightens the grass texture (pitchcolor_N). The white lines are a
+// mask texture: painting it red made them vanish, so they stay white.
+// Ice pitch (physics): the field's two materials (short and long grass, picked by
+// angle) are each a bounciness splat then three more numbers, most likely
+// the friction: 0.55 0.1 0.025 and 0.15 0.1 0.017. Ice makes them tiny.
+//   --ice_pitch=true
 
+#include <algorithm>
+#include <chrono>
 #include <cmath>
 #include <cstdint>
 #include <cstring>
+#include <thread>
 
 #include <rex/chrono/clock.h>
 #include <rex/cvar.h>
@@ -32,6 +47,7 @@
 REXCVAR_DEFINE_INT32(ball_size, 0, "Game", "Ball size in percent of the original (0 = original)");
 REXCVAR_DEFINE_INT32(gravity, 0, "Game", "Gravity in percent of the original (17 = Moon, 0 = original)");
 REXCVAR_DEFINE_INT32(ball_bounce, 0, "Game", "Ball bounciness in percent of the original (0 = original)");
+REXCVAR_DEFINE_BOOL(ice_pitch, false, "Game", "Ice pitch: almost no grass friction, the ball slides on");
 REXCVAR_DEFINE_INT32(game_speed, 0, "Game", "Match speed in percent (50 = slow motion, 0 = original)");
 
 namespace fifa08::ball {
@@ -90,6 +106,102 @@ inline void PatchNetConstant() {
   }
 }
 
+// Ice pitch look: see the top of the file.
+// attribdb (data/attribdb/attribdb.bin, unpacked) stays loaded whole; it
+// holds the grass colours of every stadium and lighting, which the game mixes
+// into the pitch material each frame. Found by its first bytes; every green
+// colour in it (alpha 1, g > r > b) becomes icy, once.
+inline void IceAttribdb(uint8_t* p, uint64_t len, uint32_t guest) {
+  static constexpr uint8_t kHeader[16] = {0x53, 0x74, 0x72, 0x45, 0x00, 0x00, 0x3A, 0x00,
+                                          0x6E, 0x65, 0x77, 0x73, 0x68, 0x61, 0x64, 0x6F};  // "StrE" .. "newshado"
+  static uint32_t done_at = 0;
+  constexpr uint64_t kSize = 389156;
+  for (uint64_t o = 0; o + kSize <= len; o += 16) {
+    if (p[o] != 0x53 || std::memcmp(p + o, kHeader, 16) != 0)
+      continue;
+    if (done_at == guest + uint32_t(o) && Load(p + o + 0x24AC0) == 0.62f)
+      return;  // this copy is done (0x24AC0: the practice arena's grass)
+    int n = 0;
+    for (uint64_t v = o; v + 16 <= o + kSize; v += 16) {
+      float r = Load(p + v), g = Load(p + v + 4), b = Load(p + v + 8), w = Load(p + v + 12);
+      if (w == 1.0f && g > r && r > b && b >= 0 && g >= 0.3f && g <= 0.85f && g - b > 0.15f) {
+        Store(p + v, 0.62f); Store(p + v + 4, 0.80f); Store(p + v + 8, 1.0f);
+        n++;
+      }
+    }
+    done_at = guest + uint32_t(o);
+    REXLOG_INFO("ball: attribdb at {:08X}: {} grass colours icy", done_at, n);
+    return;
+  }
+}
+
+inline void IceScan() {
+  // The pitch material's colour block, found by its shape: (1, 3, -10, 0),
+  // (x, 3, 0, 0.5) with x 0.5 in the arena and 0.43 in stadiums, (1, 1, 1, 1),
+  // diffCoeff, then grassColor (+0x40) and dirtColor (+0x50). Each stadium
+  // has its own colours; the shape is the same.
+  static constexpr uint8_t kHead[16] = {0x3F, 0x80, 0, 0, 0x40, 0x40, 0, 0, 0xC1, 0x20, 0, 0, 0, 0, 0, 0};
+  static constexpr uint8_t kMarker[16] = {0x41, 0xC8, 0, 0, 0x41, 0x90, 0, 0, 0x41, 0, 0, 0, 0, 0, 0, 0};
+  static constexpr uint8_t kOnes[16] = {0x3F, 0x80, 0, 0, 0x3F, 0x80, 0, 0, 0x3F, 0x80, 0, 0, 0x3F, 0x80, 0, 0};
+  auto* memory = REX_KERNEL_MEMORY();
+  int found = 0;
+  // The heap the blocks were found in (0xBA..); other ranges are mapped
+  // differently (reading 0x70000000 crashed).
+  for (uint64_t addr = 0xA0000000; addr < 0xC0000000;) {
+    auto* heap = memory->LookupHeap(uint32_t(addr));
+    rex::memory::HeapAllocationInfo info = {};
+    if (!heap || !heap->QueryRegionInfo(uint32_t(addr), &info) || !info.region_size) {
+      addr += 0x10000;
+      continue;
+    }
+    uint64_t end = uint64_t(info.base_address) + info.region_size;
+    if (info.state & rex::memory::kMemoryAllocationCommit) {
+      uint8_t* p = memory->TranslateVirtual<uint8_t*>(uint32_t(addr));
+      IceAttribdb(p, end - addr, uint32_t(addr));
+      for (uint64_t o = 0; o + 0x60 <= end - addr; o += 16) {  // vectors are 16-byte aligned
+        // attribdb's pitch settings (one per stadium and lighting): (25, 18,
+        // 8, 0), then grassColor and dirtColor, each with alpha 1.
+        if (p[o] == 0x41 && std::memcmp(p + o, kMarker, 16) == 0 && Load(p + o + 28) == 1.0f &&
+            Load(p + o + 44) == 1.0f && !(Load(p + o + 16) == 0.62f && Load(p + o + 20) == 0.80f)) {
+          uint8_t* g = p + o + 16;
+          Store(g, 0.62f); Store(g + 4, 0.80f); Store(g + 8, 1.0f);
+          Store(g + 16, 0.75f); Store(g + 20, 0.88f); Store(g + 24, 1.0f);
+          found++;
+          continue;
+        }
+        if (p[o] != 0x3F || p[o + 4] != 0x40 || std::memcmp(p + o, kHead, 16) != 0 ||
+            std::memcmp(p + o + 32, kOnes, 16) != 0 || Load(p + o + 20) != 3.0f || Load(p + o + 28) != 0.5f)
+          continue;
+        uint8_t* grass = p + o + 0x40;
+        if (Load(grass) == 0.62f && Load(grass + 4) == 0.80f)
+          continue;  // done already
+        Store(grass, 0.62f); Store(grass + 4, 0.80f); Store(grass + 8, 1.0f);  // blue: lights are warm
+        if (Load(grass + 16) > 0.0f) {  // dirt, when the block has one
+          Store(grass + 16, 0.75f); Store(grass + 20, 0.88f); Store(grass + 24, 1.0f);
+        }
+        found++;
+      }
+    }
+    addr = std::max<uint64_t>(end, addr + 0x1000);
+  }
+  static int logged = 0;
+  if (found && logged < 5) {  // the game keeps rebuilding them; log the first few
+    logged++;
+    REXLOG_INFO("ball: made {} pitch materials icy", found);
+  }
+}
+
+inline void StartIceWatch() {
+  if (!REXCVAR_GET(ice_pitch))
+    return;
+  std::thread([] {
+    for (;;) {
+      std::this_thread::sleep_for(std::chrono::seconds(2));
+      IceScan();
+    }
+  }).detach();
+}
+
 }  // namespace fifa08::ball
 
 // Physics settings loader.
@@ -107,5 +219,14 @@ extern "C" REX_FUNC(sub_8281E978) {
     for (int i = 0; i < 4; i++)
       Store(base + kBallMaterial + 4 * i, 0.85f * b);
     REXLOG_INFO("ball: bounciness x{} ({})", b, Load(base + kBallMaterial));
+  }
+  if (REXCVAR_GET(ice_pitch)) {
+    // Set, not multiplied (the loader runs several times): 5% of the originals.
+    static constexpr float kLow[3] = {0.55f, 0.1f, 0.025f}, kHigh[3] = {0.15f, 0.1f, 0.017f};
+    for (int i = 0; i < 3; i++) {
+      Store(base + 0x83095C20 + 4 * i, kLow[i] * 0.05f);
+      Store(base + 0x83095C40 + 4 * i, kHigh[i] * 0.05f);
+    }
+    REXLOG_INFO("ball: ice pitch");
   }
 }

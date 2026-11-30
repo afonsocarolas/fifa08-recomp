@@ -43,6 +43,7 @@ public partial class MainWindow : Window
         SelectByTag(BallBounceBox, settings.BallBounce);
         SelectByTag(GravityBox, settings.Gravity);
         SelectByTag(GameSpeedBox, settings.GameSpeed);
+        SelectByTag(PitchBox, settings.IcePitch ? 1 : 0);
         BallSizeBox.SelectedItem = BallSizeBox.Items.OfType<ComboBoxItem>()
                                        .FirstOrDefault(i => int.Parse((string)i.Tag) == settings.BallSize)
                                    ?? BallSizeBox.Items[1];
@@ -63,6 +64,7 @@ public partial class MainWindow : Window
         settings.BallBounce = int.Parse((BallBounceBox.SelectedItem as ComboBoxItem)?.Tag as string ?? "0");
         settings.Gravity = int.Parse((GravityBox.SelectedItem as ComboBoxItem)?.Tag as string ?? "0");
         settings.GameSpeed = int.Parse((GameSpeedBox.SelectedItem as ComboBoxItem)?.Tag as string ?? "0");
+        settings.IcePitch = (PitchBox.SelectedItem as ComboBoxItem)?.Tag as string == "1";
         settings.Save();
     }
 
@@ -304,6 +306,21 @@ public partial class MainWindow : Window
             finally
             {
                 Cursor = null;
+            }
+        }
+        if (settings.IcePitch != settings.IcePitchWritten)
+        {
+            try
+            {
+                StatusText.Text = "Freezing the pitch...";
+                BallTexture.WritePitchMod(data, settings.IcePitch);
+                settings.IcePitchWritten = settings.IcePitch;
+                settings.Save();
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show(this, ex.Message, "Could not change the pitch", MessageBoxButton.OK,
+                                MessageBoxImage.Warning);
             }
         }
         var info = new ProcessStartInfo(exe) { WorkingDirectory = Path.GetDirectoryName(exe)!, UseShellExecute = false };

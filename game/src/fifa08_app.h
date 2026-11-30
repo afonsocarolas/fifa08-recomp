@@ -50,6 +50,7 @@ class Fifa08App : public rex::ReXApp {
     fifa08::StartTimedRenderDocCaptures();
     fifa08::watch::Start();
     fifa08::crash_trace::Start();
+    fifa08::ball::StartIceWatch();
   }
   // On-screen gamepad on touch screens (Android only; a no-op elsewhere).
   void OnCreateDialogs(rex::ui::ImGuiDrawer* drawer) override { fifa08::touch::Start(drawer); }
