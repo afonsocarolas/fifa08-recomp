@@ -37,7 +37,6 @@ public partial class MainWindow : Window
         SharpnessSlider.Value = settings.Sharpness;
         SelectByTag(FrameRateBox, settings.FrameRate);
         SelectByTag(BeginnerBox, settings.Beginner);
-        SelectByTag(CpuTeamBox, settings.CpuTeam);
     }
 
     void SaveFromControls()
@@ -50,7 +49,6 @@ public partial class MainWindow : Window
         settings.Sharpness = (int)SharpnessSlider.Value;
         settings.FrameRate = int.Parse((FrameRateBox.SelectedItem as ComboBoxItem)?.Tag as string ?? "60");
         settings.Beginner = int.Parse((BeginnerBox.SelectedItem as ComboBoxItem)?.Tag as string ?? "0");
-        settings.CpuTeam = int.Parse((CpuTeamBox.SelectedItem as ComboBoxItem)?.Tag as string ?? "1");
         settings.Save();
     }
 

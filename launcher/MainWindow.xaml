@@ -110,20 +110,15 @@
         <Border Style="{StaticResource Card}">
           <StackPanel>
             <TextBlock Text="BEGINNER DIFFICULTY" Style="{StaticResource Section}"/>
-            <StackPanel Orientation="Horizontal">
-              <ComboBox x:Name="BeginnerBox">
-                <ComboBoxItem Content="Off (original)" Tag="0"/>
-                <ComboBoxItem Content="Beginner" Tag="1"/>
-                <ComboBoxItem Content="Very easy" Tag="2"/>
-              </ComboBox>
-              <TextBlock Text="Computer is" VerticalAlignment="Center" Margin="14,0,8,0"/>
-              <ComboBox x:Name="CpuTeamBox" MinWidth="120">
-                <ComboBoxItem Content="Away team" Tag="1"/>
-                <ComboBoxItem Content="Home team" Tag="0"/>
-              </ComboBox>
-            </StackPanel>
+            <ComboBox x:Name="BeginnerBox" HorizontalAlignment="Left">
+              <ComboBoxItem Content="Off (original)" Tag="0"/>
+              <ComboBoxItem Content="Beginner" Tag="1"/>
+              <ComboBoxItem Content="Very easy" Tag="2"/>
+              <ComboBoxItem Content="Super easy" Tag="4"/>
+              <ComboBoxItem Content="Sleep mode (the computer's players sleep)" Tag="6"/>
+            </ComboBox>
             <TextBlock Style="{StaticResource Hint}"
-                       Text="When you pick Amateur in the game, the computer plays even easier and its keeper saves less. The menu still says Amateur."/>
+                       Text="When you pick Amateur in the game, the computer's team plays even easier and its keeper saves less. The menu still says Amateur."/>
           </StackPanel>
         </Border>
       </StackPanel>
