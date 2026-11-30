@@ -37,6 +37,12 @@ public partial class MainWindow : Window
         SharpnessSlider.Value = settings.Sharpness;
         SelectByTag(FrameRateBox, settings.FrameRate);
         SelectByTag(BeginnerBox, settings.Beginner);
+        for (int i = 0; i < BallTexture.Colors.Length; i++)
+            BallColorBox.Items.Add(new ComboBoxItem { Content = BallTexture.Colors[i].name, Tag = i });
+        SelectByTag(BallColorBox, settings.BallColor);
+        BallSizeBox.SelectedItem = BallSizeBox.Items.OfType<ComboBoxItem>()
+                                       .FirstOrDefault(i => int.Parse((string)i.Tag) == settings.BallSize)
+                                   ?? BallSizeBox.Items[1];
     }
 
     void SaveFromControls()
@@ -49,6 +55,8 @@ public partial class MainWindow : Window
         settings.Sharpness = (int)SharpnessSlider.Value;
         settings.FrameRate = int.Parse((FrameRateBox.SelectedItem as ComboBoxItem)?.Tag as string ?? "60");
         settings.Beginner = int.Parse((BeginnerBox.SelectedItem as ComboBoxItem)?.Tag as string ?? "0");
+        settings.BallColor = (BallColorBox.SelectedItem as ComboBoxItem)?.Tag as int? ?? 0;
+        settings.BallSize = int.Parse((BallSizeBox.SelectedItem as ComboBoxItem)?.Tag as string ?? "0");
         settings.Save();
     }
 
@@ -271,6 +279,26 @@ public partial class MainWindow : Window
         {
             UpdateStatus();
             return;
+        }
+        if (settings.BallColor != settings.BallColorWritten)
+        {
+            try
+            {
+                StatusText.Text = "Painting the balls...";
+                Cursor = System.Windows.Input.Cursors.Wait;
+                BallTexture.WriteMod(data, settings.BallColor);
+                settings.BallColorWritten = settings.BallColor;
+                settings.Save();
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show(this, ex.Message, "Could not change the ball color", MessageBoxButton.OK,
+                                MessageBoxImage.Warning);
+            }
+            finally
+            {
+                Cursor = null;
+            }
         }
         var info = new ProcessStartInfo(exe) { WorkingDirectory = Path.GetDirectoryName(exe)!, UseShellExecute = false };
         foreach (var arg in settings.GameArguments(data))

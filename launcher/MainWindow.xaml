@@ -57,6 +57,36 @@
                        Text="What the game draws at. 720p is how the Xbox 360 ran it and is the fastest; 1440p and 4K are sharper but cost FPS."/>
           </StackPanel>
         </Border>
+
+        <Border Style="{StaticResource Card}">
+          <StackPanel>
+            <TextBlock Text="BALL" Style="{StaticResource Section}"/>
+            <Grid>
+              <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="80"/>
+                <ColumnDefinition/>
+              </Grid.ColumnDefinitions>
+              <TextBlock Text="Color" VerticalAlignment="Center"/>
+              <ComboBox x:Name="BallColorBox" Grid.Column="1" HorizontalAlignment="Left" MinWidth="140"/>
+            </Grid>
+            <Grid Margin="0,8,0,0">
+              <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="80"/>
+                <ColumnDefinition/>
+              </Grid.ColumnDefinitions>
+              <TextBlock Text="Size" VerticalAlignment="Center"/>
+              <ComboBox x:Name="BallSizeBox" Grid.Column="1" HorizontalAlignment="Left" MinWidth="140">
+                <ComboBoxItem Content="Tiny (50%)" Tag="50"/>
+                <ComboBoxItem Content="Original" Tag="0"/>
+                <ComboBoxItem Content="Big (150%)" Tag="150"/>
+                <ComboBoxItem Content="Huge (200%)" Tag="200"/>
+                <ComboBoxItem Content="Giant (300%)" Tag="300"/>
+              </ComboBox>
+            </Grid>
+            <TextBlock Style="{StaticResource Hint}"
+                       Text="Color paints every ball in the game; changing it takes a few seconds when you press Play."/>
+          </StackPanel>
+        </Border>
       </StackPanel>
 
       <StackPanel Grid.Column="2">

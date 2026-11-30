@@ -17,7 +17,10 @@ public sealed class LauncherSettings
     public int Sharpness { get; set; } = 80;           // 0..100
 
     public int FrameRate { get; set; } = 60;           // 0 = unlimited
-    public int Beginner { get; set; } = 0;             // steps below Amateur when Amateur is picked, 0 = off
+    public int BallSize { get; set; } = 0;             // percent of the original, 0 = original
+    public int BallColor { get; set; } = 0;           // BallTexture.Colors index, 0 = original
+    public int BallColorWritten { get; set; } = 0;     // the colour the balls in data7 have now
+    public int Beginner { get; set; } = 0;            // steps below Amateur when Amateur is picked, 0 = off
 
     public int NetWidth { get; set; } = 0;             // goal net size in cm, 0 = original (744)
     public int NetHeight { get; set; } = 0;            // 0 = original (250)
@@ -87,6 +90,8 @@ public sealed class LauncherSettings
         }
         if (NetSoftness > 0)
             args.Add(FormattableString.Invariant($"--goalnet_iterations={NetSoftness:0.##}"));
+        if (BallSize > 0 && BallSize != 100)
+            args.Add($"--ball_size={Math.Clamp(BallSize, 25, 500)}");
         if (Beginner > 0)
             args.Add($"--difficulty_beginner={Math.Clamp(Beginner, 1, 6)}");
 

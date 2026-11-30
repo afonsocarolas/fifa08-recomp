@@ -9,6 +9,7 @@
 
 REXCVAR_DEFINE_STRING(gpu_backend, "", "GPU", "Backend inside the GPU plugin: d3d12 or vulkan (empty = any)");
 
+#include "ball_patch.h"
 #include "crash_trace.h"
 #include "debug_hooks.h"
 #include "difficulty_patch.h"
@@ -41,7 +42,10 @@ class Fifa08App : public rex::ReXApp {
     fifa08::keyboard::Apply();
   }
   // void OnLoadXexImage(std::string& xex_image) override {}
-  void OnPostLoadXexImage() override { fifa08::goalnet::Apply(); }
+  void OnPostLoadXexImage() override {
+    fifa08::goalnet::Apply();
+    fifa08::ball::PatchNetConstant();
+  }
   void OnPostSetup() override {
     fifa08::StartTimedRenderDocCaptures();
     fifa08::watch::Start();
