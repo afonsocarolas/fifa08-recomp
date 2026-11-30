@@ -83,8 +83,32 @@
                 <ComboBoxItem Content="Giant (300%)" Tag="300"/>
               </ComboBox>
             </Grid>
-            <TextBlock Style="{StaticResource Hint}"
-                       Text="Color paints every ball in the game; changing it takes a few seconds when you press Play."/>
+            <Grid Margin="0,8,0,0">
+              <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="80"/>
+                <ColumnDefinition/>
+              </Grid.ColumnDefinitions>
+              <TextBlock Text="Bounce" VerticalAlignment="Center"/>
+              <ComboBox x:Name="BallBounceBox" Grid.Column="1" HorizontalAlignment="Left" MinWidth="140">
+                <ComboBoxItem Content="Flat (50%)" Tag="50"/>
+                <ComboBoxItem Content="Original" Tag="0"/>
+                <ComboBoxItem Content="Bouncy (130%)" Tag="130"/>
+                <ComboBoxItem Content="Super bouncy (160%)" Tag="160"/>
+              </ComboBox>
+            </Grid>
+            <Grid Margin="0,8,0,0">
+              <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="80"/>
+                <ColumnDefinition/>
+              </Grid.ColumnDefinitions>
+              <TextBlock Text="Gravity" VerticalAlignment="Center"/>
+              <ComboBox x:Name="GravityBox" Grid.Column="1" HorizontalAlignment="Left" MinWidth="140">
+                <ComboBoxItem Content="Moon (17%)" Tag="17"/>
+                <ComboBoxItem Content="Low (50%)" Tag="50"/>
+                <ComboBoxItem Content="Original" Tag="0"/>
+                <ComboBoxItem Content="Heavy (200%)" Tag="200"/>
+              </ComboBox>
+            </Grid>
           </StackPanel>
         </Border>
       </StackPanel>
@@ -132,6 +156,20 @@
                 <ComboBoxItem Content="165 FPS" Tag="165"/>
                 <ComboBoxItem Content="240 FPS" Tag="240"/>
                 <ComboBoxItem Content="Unlimited (no V-Sync)" Tag="0"/>
+              </ComboBox>
+            </Grid>
+            <Grid Margin="0,8,0,0">
+              <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="80"/>
+                <ColumnDefinition/>
+              </Grid.ColumnDefinitions>
+              <TextBlock Text="Match speed" VerticalAlignment="Center"/>
+              <ComboBox x:Name="GameSpeedBox" Grid.Column="1" HorizontalAlignment="Left" MinWidth="140">
+                <ComboBoxItem Content="Slow motion (50%)" Tag="50"/>
+                <ComboBoxItem Content="Slow (75%)" Tag="75"/>
+                <ComboBoxItem Content="Original" Tag="0"/>
+                <ComboBoxItem Content="Fast (125%)" Tag="125"/>
+                <ComboBoxItem Content="Turbo (150%)" Tag="150"/>
               </ComboBox>
             </Grid>
           </StackPanel>

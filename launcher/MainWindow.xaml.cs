@@ -40,6 +40,9 @@ public partial class MainWindow : Window
         for (int i = 0; i < BallTexture.Colors.Length; i++)
             BallColorBox.Items.Add(new ComboBoxItem { Content = BallTexture.Colors[i].name, Tag = i });
         SelectByTag(BallColorBox, settings.BallColor);
+        SelectByTag(BallBounceBox, settings.BallBounce);
+        SelectByTag(GravityBox, settings.Gravity);
+        SelectByTag(GameSpeedBox, settings.GameSpeed);
         BallSizeBox.SelectedItem = BallSizeBox.Items.OfType<ComboBoxItem>()
                                        .FirstOrDefault(i => int.Parse((string)i.Tag) == settings.BallSize)
                                    ?? BallSizeBox.Items[1];
@@ -57,6 +60,9 @@ public partial class MainWindow : Window
         settings.Beginner = int.Parse((BeginnerBox.SelectedItem as ComboBoxItem)?.Tag as string ?? "0");
         settings.BallColor = (BallColorBox.SelectedItem as ComboBoxItem)?.Tag as int? ?? 0;
         settings.BallSize = int.Parse((BallSizeBox.SelectedItem as ComboBoxItem)?.Tag as string ?? "0");
+        settings.BallBounce = int.Parse((BallBounceBox.SelectedItem as ComboBoxItem)?.Tag as string ?? "0");
+        settings.Gravity = int.Parse((GravityBox.SelectedItem as ComboBoxItem)?.Tag as string ?? "0");
+        settings.GameSpeed = int.Parse((GameSpeedBox.SelectedItem as ComboBoxItem)?.Tag as string ?? "0");
         settings.Save();
     }
 

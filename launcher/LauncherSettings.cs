@@ -18,6 +18,9 @@ public sealed class LauncherSettings
 
     public int FrameRate { get; set; } = 60;           // 0 = unlimited
     public int BallSize { get; set; } = 0;             // percent of the original, 0 = original
+    public int BallBounce { get; set; } = 0;           // percent of the original bounciness, 0 = original
+    public int Gravity { get; set; } = 0;              // percent of the original gravity (17 = Moon), 0 = original
+    public int GameSpeed { get; set; } = 0;            // match speed percent, 0 = original
     public int BallColor { get; set; } = 0;           // BallTexture.Colors index, 0 = original
     public int BallColorWritten { get; set; } = 0;     // the colour the balls in data7 have now
     public int Beginner { get; set; } = 0;            // steps below Amateur when Amateur is picked, 0 = off
@@ -92,6 +95,12 @@ public sealed class LauncherSettings
             args.Add(FormattableString.Invariant($"--goalnet_iterations={NetSoftness:0.##}"));
         if (BallSize > 0 && BallSize != 100)
             args.Add($"--ball_size={Math.Clamp(BallSize, 25, 500)}");
+        if (BallBounce > 0 && BallBounce != 100)
+            args.Add($"--ball_bounce={Math.Clamp(BallBounce, 10, 200)}");
+        if (Gravity > 0 && Gravity != 100)
+            args.Add($"--gravity={Math.Clamp(Gravity, 5, 300)}");
+        if (GameSpeed > 0 && GameSpeed != 100)
+            args.Add($"--game_speed={Math.Clamp(GameSpeed, 25, 200)}");
         if (Beginner > 0)
             args.Add($"--difficulty_beginner={Math.Clamp(Beginner, 1, 6)}");
 
