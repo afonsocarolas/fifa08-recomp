@@ -25,7 +25,7 @@ public sealed class NetPreview : Border
     const double PoleSpread = 0.61;  // the game spreads the poles 2 ft past each post
     const double PoleThickness = 0.06;
 
-    enum Axis { None, Width, Height, Depth, Roof, PoleHeight, PoleBack }
+    enum Axis { None, Width, Height, Depth, Roof, PoleHeight, PoleBack, Lift }
 
     readonly Viewport3D view = new() { ClipToBounds = true };
     readonly PerspectiveCamera camera = new() { FieldOfView = 40 };
@@ -37,6 +37,7 @@ public sealed class NetPreview : Border
     readonly GeometryModel3D roofHandle = Sphere(Color.FromRgb(0xA8, 0x55, 0xF7));
     readonly GeometryModel3D poleHeightHandle = Sphere(Color.FromRgb(0xEF, 0x44, 0x44));
     readonly GeometryModel3D poleBackHandle = Sphere(Color.FromRgb(0x06, 0xB6, 0xD4));
+    readonly GeometryModel3D liftHandle = Sphere(Color.FromRgb(0xFA, 0xCC, 0x15));
 
     GoalNetWindow.NetSize? net;
     double yaw = -40, pitch = 14, distance = 15;
@@ -71,6 +72,7 @@ public sealed class NetPreview : Border
         handleGroup.Children.Add(roofHandle);
         handleGroup.Children.Add(poleHeightHandle);
         handleGroup.Children.Add(poleBackHandle);
+        handleGroup.Children.Add(liftHandle);
         handles.Content = handleGroup;
         view.Children.Add(handles);
         Child = view;
@@ -100,13 +102,18 @@ public sealed class NetPreview : Border
     double R => (net?.Roof ?? 198) / 100.0;
     double PoleH => (net?.PoleHeight ?? 91) / 100.0;
     double PoleB => (net?.PoleBack ?? 61) / 100.0;
+    double L => (net?.Lift ?? 0) / 100.0;
+
+    /// <summary>A net point raised like the game's box net: more toward the back and the top.</summary>
+    Point3D Lifted(double x, double y, double z) =>
+        new(x, y + L * Math.Clamp(1.2 * -z / Math.Max(D, 0.01), 0, 1) * (y / Math.Max(H, 0.01)), z);
 
     /// <summary>x of support pole i (0-3): spread evenly from 2 ft outside one post to the other.</summary>
     double PoleX(int i) => -(W / 2 + PoleSpread) + i * (W + 2 * PoleSpread) / 3;
 
     void Rebuild()
     {
-        double w = W, h = H, d = D, r = Math.Min(R, D), x0 = -w / 2;
+        double w = W, h = H, d = D, r = R, x0 = -w / 2;
         var group = new Model3DGroup();
 
         // Pitch with a goal line.
@@ -129,27 +136,31 @@ public sealed class NetPreview : Border
         var mesh = new MeshGeometry3D();
         for (double x = x0; x <= -x0 + 1e-6; x += Mesh)
         {
-            AddLine(mesh, new Point3D(x, h, 0), new Point3D(x, h, -r));   // roof
-            AddLine(mesh, new Point3D(x, h, -r), new Point3D(x, 0, -d));  // back
+            AddLine(mesh, Lifted(x, h, 0), Lifted(x, h, -r));   // roof
+            AddLine(mesh, Lifted(x, h, -r), Lifted(x, 0, -d));  // back
         }
         for (double z = 0; z <= r + 1e-6; z += Mesh)
-            AddLine(mesh, new Point3D(x0, h, -z), new Point3D(-x0, h, -z));  // roof
+            AddLine(mesh, Lifted(x0, h, -z), Lifted(-x0, h, -z));  // roof
         double slope = Math.Sqrt(h * h + (d - r) * (d - r));
         for (double s = Mesh; s <= slope + 1e-6; s += Mesh)
         {
             double t = s / slope;
-            var p = new Point3D(x0, h * (1 - t), -(r + (d - r) * t));
-            AddLine(mesh, p, new Point3D(-x0, p.Y, p.Z));                   // back
+            double py = h * (1 - t), pz = -(r + (d - r) * t);
+            AddLine(mesh, Lifted(x0, py, pz), Lifted(-x0, py, pz));          // back
         }
         foreach (double x in new[] { x0, -x0 })
         {
-            for (double z = 0; z <= d + 1e-6; z += Mesh)                    // sides, upright threads
+            for (double z = 0; z <= Math.Max(d, r) + 1e-6; z += Mesh)      // sides, upright threads
             {
-                double top = z <= r || d - r < 1e-6 ? h : h * (d - z) / (d - r);
-                AddLine(mesh, new Point3D(x, 0, -z), new Point3D(x, top, -z));
+                // The side is bounded by the back edge from (r, h) down to (d, 0).
+                double edge = Math.Abs(d - r) < 1e-6 ? double.MaxValue : h * (d - z) / (d - r);
+                double bottom = r > d && z > d ? h - edge : 0;   // overhang: only the top part
+                double top = r < d && z > r ? edge : h;          // sloping back: only the low part
+                if (top > bottom)
+                    AddLine(mesh, Lifted(x, bottom, -z), Lifted(x, top, -z));
             }
             for (double y = 0; y <= h + 1e-6; y += Mesh)                    // sides, level threads
-                AddLine(mesh, new Point3D(x, y, 0), new Point3D(x, y, -(r + (d - r) * (1 - y / h))));
+                AddLine(mesh, Lifted(x, y, 0), Lifted(x, y, -(r + (d - r) * (1 - y / h))));
         }
         group.Children.Add(Solid(mesh, Color.FromRgb(0xD8, 0xDC, 0xE0)));
 
@@ -162,7 +173,7 @@ public sealed class NetPreview : Border
             double x = PoleX(i);
             AddBox(poles, new Point3D(x - PoleThickness / 2, 0, poleZ - PoleThickness / 2),
                    new Point3D(x + PoleThickness / 2, poleTop, poleZ + PoleThickness / 2));
-            AddLine(ropes, new Point3D(x, poleTop, poleZ), new Point3D(Math.Clamp(x, x0, -x0), h, -r), 0.02);
+            AddLine(ropes, new Point3D(x, poleTop, poleZ), Lifted(Math.Clamp(x, x0, -x0), h, -r), 0.02);
         }
         group.Children.Add(Solid(poles, Color.FromRgb(0x8A, 0x94, 0xA3)));
         group.Children.Add(Solid(ropes, Color.FromRgb(0xB8, 0xC0, 0xCC)));
@@ -171,7 +182,11 @@ public sealed class NetPreview : Border
         widthHandle.Transform = new TranslateTransform3D(-x0 + Post + HandleRadius, h / 2, 0);
         heightHandle.Transform = new TranslateTransform3D(0, h + Post + HandleRadius, 0);
         depthHandle.Transform = new TranslateTransform3D(0, HandleRadius, -d - HandleRadius);
-        roofHandle.Transform = new TranslateTransform3D(0, h + HandleRadius, -r);
+        // The roof's back edge is where the ropes hold the net: the handle sits on a rope's end.
+        var attach = Lifted(Math.Clamp(PoleX(1), x0, -x0), h, -r);
+        roofHandle.Transform = new TranslateTransform3D(attach.X, attach.Y + HandleRadius, attach.Z);
+        var liftTop = Lifted(0, h, -r);
+        liftHandle.Transform = new TranslateTransform3D(0, liftTop.Y + HandleRadius * 2, liftTop.Z);
         poleHeightHandle.Transform = new TranslateTransform3D(PoleX(1), poleTop + HandleRadius, poleZ);
         poleBackHandle.Transform = new TranslateTransform3D(PoleX(1), HandleRadius, poleZ - HandleRadius);
         UpdateCamera();
@@ -200,7 +215,8 @@ public sealed class NetPreview : Border
                 handle == widthHandle ? (Axis.Width, net.Width, new Vector3D(1, 0, 0), new Point3D(W / 2, H / 2, 0))
                 : handle == heightHandle ? (Axis.Height, net.Height, up, new Point3D(0, H, 0))
                 : handle == depthHandle ? (Axis.Depth, net.Depth, back, new Point3D(0, 0, -D))
-                : handle == roofHandle ? (Axis.Roof, net.Roof, back, new Point3D(0, H, -R))
+                : handle == roofHandle ? (Axis.Roof, net.Roof, back, new Point3D(Math.Clamp(PoleX(1), -W / 2, W / 2), H, -R))
+                : handle == liftHandle ? (Axis.Lift, net.Lift, up, Lifted(0, H, -R))
                 : handle == poleHeightHandle ? (Axis.PoleHeight, net.PoleHeight, up, new Point3D(PoleX(1), H + PoleH, -D - PoleB))
                 : (Axis.PoleBack, net.PoleBack, back, new Point3D(PoleX(1), 0, -D - PoleB));
             // How far the mouse moves on screen per metre along the handle's axis.
@@ -242,6 +258,7 @@ public sealed class NetPreview : Border
             case Axis.Roof: net!.Roof = cm; break;
             case Axis.PoleHeight: net!.PoleHeight = cm; break;
             case Axis.PoleBack: net!.PoleBack = cm; break;
+            case Axis.Lift: net!.Lift = cm; break;
         }
     }
 

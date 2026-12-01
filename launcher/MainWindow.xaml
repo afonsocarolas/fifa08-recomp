@@ -235,6 +235,68 @@
                        Text="When you pick Amateur in the game, the computer's team plays even easier and its keeper saves less. The menu still says Amateur."/>
           </StackPanel>
         </Border>
+
+        <Border Style="{StaticResource Card}">
+          <StackPanel>
+            <TextBlock Text="EXTRAS" Style="{StaticResource Section}"/>
+            <Grid Margin="0,0,0,0">
+              <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="110"/>
+                <ColumnDefinition/>
+              </Grid.ColumnDefinitions>
+              <TextBlock Text="Scoreboard color" VerticalAlignment="Center"/>
+              <ComboBox x:Name="ScoreColorBox" Grid.Column="1" HorizontalAlignment="Left" MinWidth="140"/>
+            </Grid>
+            <Grid Margin="0,8,0,0">
+              <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="110"/>
+                <ColumnDefinition/>
+              </Grid.ColumnDefinitions>
+              <TextBlock Text="Scoreboard logo" VerticalAlignment="Center"/>
+              <ComboBox x:Name="ScoreLogoBox" Grid.Column="1" HorizontalAlignment="Left" MinWidth="140">
+                <ComboBoxItem Content="EA SPORTS (original)" Tag="0"/>
+                <ComboBoxItem Content="My picture..." Tag="1"/>
+                <ComboBoxItem Content="My whole scoreboard..." Tag="2"/>
+              </ComboBox>
+            </Grid>
+            <Grid Margin="0,8,0,0">
+              <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="110"/>
+                <ColumnDefinition/>
+              </Grid.ColumnDefinitions>
+              <TextBlock Text="Retro sound" VerticalAlignment="Center"/>
+              <ComboBox x:Name="RetroBox" Grid.Column="1" HorizontalAlignment="Left" MinWidth="140">
+                <ComboBoxItem Content="Off" Tag="0"/>
+                <ComboBoxItem Content="A little crunchy" Tag="1"/>
+                <ComboBoxItem Content="8-bit" Tag="2"/>
+                <ComboBoxItem Content="Very crunchy" Tag="3"/>
+              </ComboBox>
+            </Grid>
+            <Grid Margin="0,8,0,0">
+              <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="110"/>
+                <ColumnDefinition/>
+              </Grid.ColumnDefinitions>
+              <TextBlock Text="Menu music" VerticalAlignment="Center"/>
+              <ComboBox x:Name="MusicBox" Grid.Column="1" HorizontalAlignment="Left" MinWidth="140">
+                <ComboBoxItem Content="FIFA's music (original)" Tag="0"/>
+                <ComboBoxItem Content="My song..." Tag="1"/>
+              </ComboBox>
+            </Grid>
+            <Grid Margin="0,8,0,0">
+              <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="110"/>
+                <ColumnDefinition/>
+              </Grid.ColumnDefinitions>
+              <TextBlock Text="Goal party" VerticalAlignment="Center"/>
+              <ComboBox x:Name="GoalPartyBox" Grid.Column="1" HorizontalAlignment="Left" MinWidth="140"
+                        ToolTip="Snow and confetti after every goal. Needs ReShade: turn on &quot;FIFA Goal Snow Party&quot; in its menu once.">
+                <ComboBoxItem Content="Off" Tag="0"/>
+                <ComboBoxItem Content="Snow party (ReShade)" Tag="1"/>
+              </ComboBox>
+            </Grid>
+          </StackPanel>
+        </Border>
       </StackPanel>
     </Grid>
 

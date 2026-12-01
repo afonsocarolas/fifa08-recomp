@@ -47,6 +47,15 @@ public partial class MainWindow : Window
         SelectByTag(BallColorBox, settings.BallColor);
         BallColorBox.SelectionChanged += OnBallColorChosen;
         SelectByTag(AdBox, settings.AdPicture == AdBoards.Christmas ? 2 : settings.AdPicture.Length > 0 ? 1 : 0);
+        for (int i = 0; i < Scoreboard.Colors.Length; i++)
+            ScoreColorBox.Items.Add(new ComboBoxItem { Content = Scoreboard.Colors[i].name, Tag = i });
+        SelectByTag(ScoreColorBox, settings.ScoreColor);
+        SelectByTag(ScoreLogoBox, settings.ScoreFull.Length > 0 ? 2 : settings.ScoreLogo.Length > 0 ? 1 : 0);
+        ScoreLogoBox.SelectionChanged += OnScoreLogoChosen;
+        SelectByTag(RetroBox, settings.RetroSound);
+        SelectByTag(MusicBox, settings.MenuMusic.Length > 0 ? 1 : 0);
+        MusicBox.SelectionChanged += OnMusicChosen;
+        SelectByTag(GoalPartyBox, settings.GoalParty ? 1 : 0);
         AdBox.SelectionChanged += OnAdChosen;
         SelectByTag(BallBounceBox, settings.BallBounce);
         SelectByTag(GravityBox, settings.Gravity);
@@ -65,6 +74,9 @@ public partial class MainWindow : Window
         settings.WindowSize = (WindowSizeBox.SelectedItem as ComboBoxItem)?.Content as string ?? "1280x720";
         settings.Monitor = (MonitorBox.SelectedItem as ComboBoxItem)?.Tag as int? ?? 0;
         settings.FillScreen = FillScreenBox.IsChecked == true;
+        settings.ScoreColor = (ScoreColorBox.SelectedItem as ComboBoxItem)?.Tag as int? ?? 0;
+        settings.RetroSound = int.Parse((RetroBox.SelectedItem as ComboBoxItem)?.Tag as string ?? "0");
+        settings.GoalParty = (GoalPartyBox.SelectedItem as ComboBoxItem)?.Tag as string == "1";
         settings.RenderScale = Scale3.IsChecked == true ? 3 : Scale2.IsChecked == true ? 2 : 1;
         settings.Upscaling = UpBilinear.IsChecked == true ? "bilinear" : UpCas.IsChecked == true ? "cas" : "fsr";
         settings.Sharpness = (int)SharpnessSlider.Value;
@@ -328,6 +340,74 @@ public partial class MainWindow : Window
         }
     }
 
+    void OnScoreLogoChosen(object sender, SelectionChangedEventArgs e)
+    {
+        if (!loaded)
+            return;
+        string tag = (ScoreLogoBox.SelectedItem as ComboBoxItem)?.Tag as string ?? "0";
+        if (tag == "0")
+        {
+            settings.ScoreLogo = settings.ScoreFull = "";
+            return;
+        }
+        var dialog = new Microsoft.Win32.OpenFileDialog
+        {
+            Title = tag == "2" ? "Choose your whole scoreboard picture (284 x 96, or 852 x 288)"
+                              : "Choose a logo for the scoreboard (tall pictures fit best)",
+            Filter = "Pictures|*.png;*.jpg;*.jpeg;*.bmp;*.gif|All files|*.*",
+        };
+        if (dialog.ShowDialog(this) == true)
+        {
+            if (tag == "2") { settings.ScoreFull = dialog.FileName; settings.ScoreLogo = ""; }
+            else { settings.ScoreLogo = dialog.FileName; settings.ScoreFull = ""; }
+        }
+        else if (settings.ScoreLogo.Length == 0 && settings.ScoreFull.Length == 0)
+            SelectByTag(ScoreLogoBox, 0);
+    }
+
+    void OnMusicChosen(object sender, SelectionChangedEventArgs e)
+    {
+        if (!loaded)
+            return;
+        if ((MusicBox.SelectedItem as ComboBoxItem)?.Tag as string != "1")
+        {
+            settings.MenuMusic = "";
+            return;
+        }
+        var dialog = new Microsoft.Win32.OpenFileDialog
+        {
+            Title = "Choose a song for the menus",
+            Filter = "Songs|*.mp3;*.wav;*.m4a;*.wma;*.aac;*.flac|All files|*.*",
+        };
+        if (dialog.ShowDialog(this) == true)
+            settings.MenuMusic = dialog.FileName;
+        else if (settings.MenuMusic.Length == 0)
+            SelectByTag(MusicBox, 0);
+    }
+
+    /// <summary>Puts our ReShade effects next to the game when ReShade is installed there.</summary>
+    static void InstallReShadeEffects(string exe)
+    {
+        string shaders = Path.Combine(Path.GetDirectoryName(exe)!, "reshade-shaders", "Shaders");
+        if (!Directory.Exists(shaders))
+            return;
+        string folder = Path.Combine(shaders, "FIFA08");
+        Directory.CreateDirectory(folder);
+        var assembly = typeof(MainWindow).Assembly;
+        foreach (string name in assembly.GetManifestResourceNames())
+        {
+            if (!name.StartsWith("reshade.") || !name.EndsWith(".fx"))
+                continue;
+            using var stream = assembly.GetManifestResourceStream(name)!;
+            using var memory = new MemoryStream();
+            stream.CopyTo(memory);
+            byte[] bytes = memory.ToArray();
+            string path = Path.Combine(folder, name["reshade.".Length..]);
+            if (!File.Exists(path) || !File.ReadAllBytes(path).AsSpan().SequenceEqual(bytes))
+                File.WriteAllBytes(path, bytes);
+        }
+    }
+
     void OnRelax(object sender, RoutedEventArgs e) => new RelaxWindow { Owner = this }.Show();
 
     /// <summary>Copies the game files out of an Xbox 360 ISO into the Game folder next to the launcher.</summary>
@@ -450,6 +530,30 @@ public partial class MainWindow : Window
         {
             UpdateStatus();
             return;
+        }
+        try
+        {
+            InstallReShadeEffects(exe);
+        }
+        catch (Exception)
+        {
+            // ReShade effects are a bonus: never stop the game for them
+        }
+        string score = $"{settings.ScoreColor}|{settings.ScoreLogo}|{settings.ScoreFull}";
+        if (score != settings.ScoreWritten)
+        {
+            try
+            {
+                StatusText.Text = "Painting the scoreboard...";
+                Scoreboard.WriteMod(data, settings.ScoreColor, settings.ScoreLogo, settings.ScoreFull);
+                settings.ScoreWritten = score;
+                settings.Save();
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show(this, ex.Message, "Could not change the scoreboard", MessageBoxButton.OK,
+                                MessageBoxImage.Warning);
+            }
         }
         if (settings.AdPicture != settings.AdPictureWritten)
         {

@@ -18,7 +18,14 @@ public sealed class LauncherSettings
 
     public int FrameRate { get; set; } = 60;           // 0 = unlimited
     public int ChristmasLook { get; set; } = 0;        // 0 in December, 1 always, 2 never
-    public bool FillScreen { get; set; } = false;      // stretch the 16:9 picture over a differently shaped screen
+    public bool FillScreen { get; set; } = false;
+    public int ScoreColor { get; set; } = 0;           // Scoreboard.Colors index, 0 = original
+    public string ScoreLogo { get; set; } = "";
+    public string ScoreFull { get; set; } = "";        // a whole scoreboard picture (overrides colour and logo)        // picture instead of "EA SPORTS" on the scoreboard
+    public string ScoreWritten { get; set; } = "0|";   // what data7's scoreboard holds now
+    public string MenuMusic { get; set; } = "";        // own song for the menus, "" = FIFA's music
+    public bool GoalParty { get; set; } = false;       // snow party after goals (ReShade effect)
+    public int RetroSound { get; set; } = 0;           // 0 off .. 3 very crunchy      // stretch the 16:9 picture over a differently shaped screen
     public int BallSize { get; set; } = 0;             // percent of the original, 0 = original
     public int BallBounce { get; set; } = 0;           // percent of the original bounciness, 0 = original
     public int Gravity { get; set; } = 0;              // percent of the original gravity (17 = Moon), 0 = original
@@ -40,6 +47,7 @@ public sealed class LauncherSettings
     public int NetRoof { get; set; } = 0;              // 0 = original (198)
     public int NetPoleHeight { get; set; } = 0;        // 0 = original (91)
     public int NetPoleBack { get; set; } = 0;          // 0 = original (61)
+    public int NetLift { get; set; } = 0;              // box net: back of the roof raised, cm (0 = flat)
     public double NetSoftness { get; set; } = 0;          // net shape passes per step, 0 = original (3); fewer = softer
     public string NetTexture { get; set; } = "";       // "" = original, "style:N" or "picture:<file>"
 
@@ -101,6 +109,8 @@ public sealed class LauncherSettings
             args.Add($"--goalnet_roof={NetRoof}");
             args.Add($"--goalnet_pole_height={NetPoleHeight}");
             args.Add($"--goalnet_pole_back={NetPoleBack}");
+            if (NetLift != 0)
+                args.Add($"--goalnet_lift={NetLift}");
         }
         if (NetSoftness > 0)
             args.Add(FormattableString.Invariant($"--goalnet_iterations={NetSoftness:0.##}"));
@@ -118,6 +128,12 @@ public sealed class LauncherSettings
             args.Add($"--pitch_theme={Math.Clamp(PitchTheme, 1, 7)}");
         if (Crowd == 1 && File.Exists(PesCrowd.OutputPath(gameData)))
             args.Add($"--crowd_pcm={PesCrowd.OutputPath(gameData)}");
+        if (RetroSound > 0)
+            args.Add($"--retro_sound={Math.Clamp(RetroSound, 1, 3)}");
+        if (MenuMusic.Length > 0 && File.Exists(MenuMusic))
+            args.Add($"--menu_music={MenuMusic}");
+        if (GoalParty)
+            args.Add("--goal_party=true");
         if (Beginner > 0)
             args.Add($"--difficulty_beginner={Math.Clamp(Beginner, 1, 6)}");
 

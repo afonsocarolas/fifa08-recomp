@@ -38,6 +38,7 @@ REXCVAR_DEFINE_INT32(goalnet_depth, 0, "Game", "Goal net depth at the ground in 
 REXCVAR_DEFINE_INT32(goalnet_roof, 0, "Game", "Goal net roof depth in cm, at most the depth (0 = original: depth - 30)");
 REXCVAR_DEFINE_INT32(goalnet_pole_height, 0, "Game", "Net support poles: height above the crossbar in cm (0 = original 91)");
 REXCVAR_DEFINE_DOUBLE(goalnet_iterations, 0, "Game", "Goal net stiffness: shape passes per step, 1 = very soft, 3 = original, 20 = stiffest (0 = original)");
+REXCVAR_DEFINE_INT32(goalnet_lift, 0, "Game", "Box net: how far the top-back of the net is raised above (or, negative, lowered below) the crossbar, in cm (0 = original flat roof)");
 REXCVAR_DEFINE_INT32(goalnet_pole_back, 0, "Game", "Net support poles: distance behind the net bottom in cm (0 = original 61)");
 
 namespace fifa08::goalnet {
@@ -105,11 +106,51 @@ extern "C" REX_FUNC(sub_82826388) {
   if (int roof = REXCVAR_GET(goalnet_roof); roof > 0) {
     uint8_t* p = base + ctx.r4.u32;
     float bottom = LoadBE(p + 24) + LoadBE(p + 80);
-    float r = std::fmin(roof / kCmPerFoot, bottom);
+    // May reach past the bottom: the bottom offset then goes negative and the
+    // back leans in toward the goal as it goes down (a box net's overhang).
+    float r = roof / kCmPerFoot;
     StoreBE(p + 24, r);
     StoreBE(p + 80, bottom - r);
   }
   __imp__sub_82826388(ctx, base);
+}
+
+// Box net (--goalnet_lift, cm). The builder makes the cloth's points first
+// (net +80/+84: begin/end, 96 bytes each; position at +32, previous at +48,
+// rest at +64; feet: x depth away from the pitch, y height, z across), then
+// sub_82825C30 measures the springs between them. Lifting the points just
+// before that, the springs' lengths fit the new shape, so the net keeps it
+// instead of springing back into humps. Points are raised the more the
+// further back and the higher they are; crossbar and ground stay put.
+extern "C" REX_FUNC(__imp__sub_82825C30);
+extern "C" REX_FUNC(sub_82825C30) {
+  using namespace fifa08::goalnet;
+  if (int lift_cm = REXCVAR_GET(goalnet_lift); lift_cm != 0) {
+    uint8_t* q = base + ctx.r3.u32;
+    auto u32 = [](uint8_t* v) { return uint32_t(v[0]) << 24 | v[1] << 16 | v[2] << 8 | v[3]; };
+    uint32_t arr = u32(q + 80), end = u32(q + 84);
+    int count = arr && end > arr ? int((end - arr) / 96) : 0;
+    float front = 1e9f, back = 0, top = 0;
+    for (int i = 0; i < count; i++) {
+      uint8_t* pt = base + arr + i * 96 + 32;
+      float ax = std::fabs(LoadBE(pt)), y = LoadBE(pt + 4);
+      front = std::fmin(front, ax);
+      back = std::fmax(back, ax);
+      top = std::fmax(top, y);
+    }
+    float lift = lift_cm / kCmPerFoot, span = back - front;
+    if (count > 0 && span > 0.5f && top > 1) {
+      for (int i = 0; i < count; i++)
+        for (int k : {32, 48, 64}) {
+          uint8_t* pt = base + arr + i * 96 + k;
+          float x = LoadBE(pt), y = LoadBE(pt + 4);
+          float t = (std::fabs(x) - front) / span;
+          StoreBE(pt + 4, y + lift * std::clamp(t * 1.2f, 0.0f, 1.0f) * (y / top));
+        }
+      REXLOG_INFO("goalnet: box net, back raised {} cm ({} points)", lift_cm, count);
+    }
+  }
+  __imp__sub_82825C30(ctx, base);
 }
 
 // Support poles. Net object in r3: +148 height, +208 bottom offset.

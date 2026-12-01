@@ -27,12 +27,14 @@ public partial class GoalNetWindow : Window
     public static readonly Limit RoofLimit = new("Roof", 198, 30, 800);
     public static readonly Limit PoleHeightLimit = new("Pole height", 91, 10, 300);
     public static readonly Limit PoleBackLimit = new("Pole distance", 61, 10, 300);
+    public static readonly Limit LiftLimit = new("Back lift", 0, -180, 250);  // negative: the roof slopes down
 
     /// <summary>The net being edited, in centimetres. The roof never reaches past the depth.</summary>
     public sealed class NetSize : INotifyPropertyChanged
     {
         int width = WidthLimit.Original, height = HeightLimit.Original, depth = DepthLimit.Original,
-            roof = RoofLimit.Original, poleHeight = PoleHeightLimit.Original, poleBack = PoleBackLimit.Original;
+            roof = RoofLimit.Original, poleHeight = PoleHeightLimit.Original, poleBack = PoleBackLimit.Original,
+            lift = LiftLimit.Original;
         public int Width { get => width; set => Set(ref width, Clamp(value, WidthLimit)); }
         public int Height { get => height; set => Set(ref height, Clamp(value, HeightLimit)); }
         public int Depth
@@ -41,16 +43,17 @@ public partial class GoalNetWindow : Window
             set
             {
                 Set(ref depth, Clamp(value, DepthLimit));
-                if (roof > depth)
-                    Roof = depth;
             }
         }
-        /// <summary>How far back the roof goes; the back then slopes down to the depth.</summary>
-        public int Roof { get => roof; set => Set(ref roof, Math.Min(Clamp(value, RoofLimit), depth)); }
+        /// <summary>How far back the roof goes; the back then slopes down to the depth (inward when
+        /// the roof reaches further than the depth, like a box net).</summary>
+        public int Roof { get => roof; set => Set(ref roof, Clamp(value, RoofLimit)); }
         /// <summary>Support poles: height above the crossbar.</summary>
         public int PoleHeight { get => poleHeight; set => Set(ref poleHeight, Clamp(value, PoleHeightLimit)); }
         /// <summary>Support poles: distance behind the bottom of the net.</summary>
         public int PoleBack { get => poleBack; set => Set(ref poleBack, Clamp(value, PoleBackLimit)); }
+        /// <summary>Box net: how far the top-back is raised above the crossbar (0 = flat roof).</summary>
+        public int Lift { get => lift; set => Set(ref lift, Clamp(value, LiftLimit)); }
 
         static int Clamp(int value, Limit limit) => Math.Clamp(value, limit.Min, limit.Max);
 
@@ -62,6 +65,49 @@ public partial class GoalNetWindow : Window
             field = value;
             PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(name));
         }
+    }
+
+    /// <summary>Built-in net styles: width, height, depth, roof, pole height, pole distance, back lift (cm).</summary>
+    static readonly (string name, int[] cm)[] Styles =
+    {
+        ("Original", new[] { 744, 250, 229, 198, 91, 61, 0 }),
+        ("Box net (stadium)", new[] { 744, 250, 230, 220, 220, 160, -45 }),
+        ("Deep net", new[] { 744, 250, 320, 290, 91, 61, 0 }),
+        ("Sloping back (classic)", new[] { 744, 250, 229, 60, 91, 61, 0 }),
+        ("Small training goal", new[] { 744, 250, 120, 100, 60, 40, 0 }),
+        ("Giant goal", new[] { 1100, 360, 300, 270, 120, 80, 0 }),
+    };
+    bool choosingStyle;
+
+    void OnStyleChosen(object sender, SelectionChangedEventArgs e)
+    {
+        int i = StyleBox.SelectedIndex;
+        if (choosingStyle || i < 0 || i >= Styles.Length)
+            return;
+        choosingStyle = true;
+        int[] cm = Styles[i].cm;
+        net.Depth = cm[2];
+        for (int k = 0; k < fields.Count; k++)
+            fields[k].set(cm[k]);
+        choosingStyle = false;
+        StatusText.Text = $"{Styles[i].name} set. Click Save to keep it.";
+    }
+
+    /// <summary>Selects the style matching the current shape, or "Custom".</summary>
+    void ShowStyle()
+    {
+        if (choosingStyle || StyleBox.Items.Count == 0)
+            return;
+        choosingStyle = true;
+        int match = Array.FindIndex(Styles, s =>
+        {
+            for (int k = 0; k < fields.Count; k++)
+                if (fields[k].get() != s.cm[k])
+                    return false;
+            return true;
+        });
+        StyleBox.SelectedIndex = match >= 0 ? match : Styles.Length;
+        choosingStyle = false;
     }
 
     readonly LauncherSettings settings;
@@ -130,6 +176,7 @@ public partial class GoalNetWindow : Window
             (RoofBox, RoofLimit, () => net.Roof, v => net.Roof = v),
             (PoleHeightBox, PoleHeightLimit, () => net.PoleHeight, v => net.PoleHeight = v),
             (PoleBackBox, PoleBackLimit, () => net.PoleBack, v => net.PoleBack = v),
+            (LiftBox, LiftLimit, () => net.Lift, v => net.Lift = v),
         };
         if (settings.NetWidth > 0)
         {
@@ -139,8 +186,12 @@ public partial class GoalNetWindow : Window
             net.Roof = Saved(settings.NetRoof, RoofLimit);
             net.PoleHeight = Saved(settings.NetPoleHeight, PoleHeightLimit);
             net.PoleBack = Saved(settings.NetPoleBack, PoleBackLimit);
+            net.Lift = settings.NetLift;
         }
-        net.PropertyChanged += (_, _) => ShowValuesInBoxes();
+        var styleChoices = new List<string>(Array.ConvertAll(Styles, s => s.name)) { "Custom" };
+        StyleBox.ItemsSource = styleChoices;
+        net.PropertyChanged += (_, _) => { ShowValuesInBoxes(); ShowStyle(); };
+        ShowStyle();
         Preview.Show(net);
         ShowValuesInBoxes();
 
@@ -348,6 +399,7 @@ public partial class GoalNetWindow : Window
         settings.NetRoof = original ? 0 : net.Roof;
         settings.NetPoleHeight = original ? 0 : net.PoleHeight;
         settings.NetPoleBack = original ? 0 : net.PoleBack;
+        settings.NetLift = original ? 0 : net.Lift;
         settings.Save();
         StatusText.Text = original
             ? "Saved: the original net is used."

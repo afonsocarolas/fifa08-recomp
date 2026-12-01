@@ -15,4 +15,9 @@
     <Version>0.1.0</Version>
   </PropertyGroup>
 
+  <ItemGroup>
+    <!-- Our ReShade effects, put next to the game when ReShade is installed there -->
+    <EmbeddedResource Include="reshade\*.fx" LogicalName="reshade.%(Filename)%(Extension)" />
+  </ItemGroup>
+
 </Project>

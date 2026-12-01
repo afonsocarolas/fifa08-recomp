@@ -27,7 +27,11 @@
       <local:NetPreview x:Name="Preview"/>
       <ScrollViewer Grid.Column="1" Margin="16,0,0,0" VerticalScrollBarVisibility="Auto">
       <StackPanel>
-        <TextBlock Text="NET SOFTNESS" FontWeight="Bold" Foreground="{StaticResource Accent}"/>
+        <TextBlock Text="NET STYLE" FontWeight="Bold" Foreground="{StaticResource Accent}"/>
+        <TextBlock Style="{StaticResource Hint}" Margin="0,4,0,8" TextWrapping="Wrap"
+                   Text="Ready-made goal shapes. Pick one, then change it if you like."/>
+        <ComboBox x:Name="StyleBox" SelectionChanged="OnStyleChosen"/>
+        <TextBlock Text="NET SOFTNESS" FontWeight="Bold" Foreground="{StaticResource Accent}" Margin="0,16,0,0"/>
         <TextBlock Style="{StaticResource Hint}" Margin="0,4,0,8" TextWrapping="Wrap"
                    Text="How much the net bulges and swings when the ball goes in."/>
         <ComboBox x:Name="SoftnessBox" SelectionChanged="OnSoftnessChosen"/>
@@ -53,7 +57,7 @@
 
     <TextBlock Grid.Row="3" Style="{StaticResource Hint}" Margin="0,8,0,0" TextWrapping="Wrap">
       Drag the handles: <Run Foreground="#3B82F6" Text="●"/> width   <Run Foreground="#F59E0B" Text="●"/> height
-      <Run Foreground="#22C55E" Text="●"/> depth   <Run Foreground="#A855F7" Text="●"/> roof
+      <Run Foreground="#22C55E" Text="●"/> depth   <Run Foreground="#A855F7" Text="●"/> roof (rope attach)   <Run Foreground="#FACC15" Text="●"/> back lift
       <Run Foreground="#EF4444" Text="●"/> pole height   <Run Foreground="#06B6D4" Text="●"/> pole distance.
       Drag elsewhere to turn, wheel to zoom. The game's support poles are invisible: they only hold the net up.
     </TextBlock>
@@ -78,7 +82,7 @@
         <ColumnDefinition/>
       </Grid.ColumnDefinitions>
       <Grid.RowDefinitions>
-        <RowDefinition/><RowDefinition/>
+        <RowDefinition/><RowDefinition/><RowDefinition/>
       </Grid.RowDefinitions>
       <TextBlock Text="Width"/>
       <TextBox x:Name="WidthBox" Grid.Column="1"/>
@@ -92,6 +96,10 @@
       <TextBox x:Name="PoleHeightBox" Grid.Row="1" Grid.Column="3"/>
       <TextBlock Text="Pole distance" Grid.Row="1" Grid.Column="4"/>
       <TextBox x:Name="PoleBackBox" Grid.Row="1" Grid.Column="5"/>
+      <TextBlock Text="Back lift" Grid.Row="2"/>
+      <TextBox x:Name="LiftBox" Grid.Row="2" Grid.Column="1"/>
+      <TextBlock Grid.Row="2" Grid.Column="2" Grid.ColumnSpan="5" Foreground="{StaticResource Muted}" VerticalAlignment="Center" TextWrapping="NoWrap"
+                 Text="Box net: raises (or, negative, lowers) the back of the roof (0 = flat)."/>
       <TextBlock Grid.Column="6" Grid.RowSpan="2" Foreground="{StaticResource Muted}" TextWrapping="Wrap"
                  Text="All in cm. Original: 744 × 250 × 229, roof 198, poles 91 high and 61 back."/>
     </Grid>
