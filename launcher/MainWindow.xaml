@@ -3,7 +3,8 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="FIFA 08 Launcher" Width="820" SizeToContent="Height"
         ResizeMode="CanMinimize" WindowStartupLocation="CenterScreen"
-        Background="{StaticResource Bg}" Foreground="{StaticResource Text}" FontSize="13">
+        Background="{DynamicResource Bg}" Foreground="{StaticResource Text}" FontSize="13">
+  <Grid>
   <StackPanel Margin="20">
     <TextBlock Text="FIFA 08" FontSize="26" FontWeight="Bold"/>
     <TextBlock Text="Xbox 360 version, running natively on PC" Style="{StaticResource Hint}" Margin="0,2,0,16"/>
@@ -42,6 +43,10 @@
               <TextBlock Grid.Row="1" Text="Monitor" VerticalAlignment="Center" Margin="0,8,0,0"/>
               <ComboBox x:Name="MonitorBox" Grid.Row="1" Grid.Column="1" HorizontalAlignment="Left" Margin="0,8,0,0"/>
             </Grid>
+            <CheckBox x:Name="FillScreenBox" Content="Fill the screen (no black bars; a little stretched)"
+                      Foreground="{StaticResource Text}" Margin="0,10,0,0"/>
+            <CheckBox x:Name="ChristmasBox" Content="Christmas look (snow, red and green)"
+                      Foreground="{StaticResource Text}" Margin="0,8,0,0" Click="OnChristmasLook"/>
           </StackPanel>
         </Border>
 
@@ -201,6 +206,18 @@
                 <ComboBoxItem Content="PES 6 (from your PES 6 ISO)" Tag="1"/>
               </ComboBox>
             </Grid>
+            <Grid Margin="0,8,0,0">
+              <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="80"/>
+                <ColumnDefinition/>
+              </Grid.ColumnDefinitions>
+              <TextBlock Text="Ad boards" VerticalAlignment="Center"/>
+              <ComboBox x:Name="AdBox" Grid.Column="1" HorizontalAlignment="Left" MinWidth="140">
+                <ComboBoxItem Content="Original" Tag="0"/>
+                <ComboBoxItem Content="My picture..." Tag="1"/>
+                <ComboBoxItem Content="Christmas" Tag="2"/>
+              </ComboBox>
+            </Grid>
           </StackPanel>
         </Border>
 
@@ -240,7 +257,10 @@
               Click="OnRelax" Cursor="Hand"/>
     </Grid>
     <Button x:Name="PlayButton" Content="PLAY" Height="46" FontSize="18" FontWeight="Bold"
-            Background="{StaticResource Accent}" Foreground="#14171C" BorderThickness="0"
+            Background="{DynamicResource Accent}" Foreground="#14171C" BorderThickness="0"
             Click="OnPlay" Cursor="Hand"/>
   </StackPanel>
+  <!-- Falling snow for the Christmas look (drawn in code, never in the way of clicks). -->
+  <Canvas x:Name="Snow" IsHitTestVisible="False" ClipToBounds="True"/>
+  </Grid>
 </Window>

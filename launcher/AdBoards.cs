@@ -1,0 +1,132 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Windows;
+using System.Windows.Media;
+using System.Windows.Media.Imaging;
+
+namespace Fifa08Launcher;
+
+/// <summary>
+/// The player's own picture on the stadium ad boards. Each
+/// data/sceneassets/adboard/adboard_N.rx2 holds one 512x512 DXT1 texture of 8
+/// ad strips (512x64 each) that the boards scroll through; every strip gets
+/// the picture. The copies go in data7.
+/// </summary>
+public static class AdBoards
+{
+    static bool IsAdBoard(string name) =>
+        name.StartsWith("data/sceneassets/adboard/adboard_", StringComparison.OrdinalIgnoreCase) &&
+        name.EndsWith(".rx2", StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>"christmas" instead of a picture: festive boards drawn here.</summary>
+    public const string Christmas = "christmas";
+
+    static readonly (string text, Color back, Color fore)[] ChristmasAds =
+    {
+        ("MERRY CHRISTMAS", Color.FromRgb(190, 20, 30), Colors.White),
+        ("FELIZ NATAL", Color.FromRgb(20, 110, 50), Color.FromRgb(255, 210, 80)),
+        ("HAPPY HOLIDAYS", Colors.White, Color.FromRgb(190, 20, 30)),
+        ("HO HO HO!", Color.FromRgb(190, 20, 30), Color.FromRgb(255, 210, 80)),
+        ("SEASON'S GREETINGS", Color.FromRgb(20, 110, 50), Colors.White),
+        ("FIFA 08 RECOMP", Color.FromRgb(15, 30, 70), Color.FromRgb(255, 210, 80)),
+        ("BOAS FESTAS", Colors.White, Color.FromRgb(20, 110, 50)),
+        ("HAPPY NEW YEAR", Color.FromRgb(15, 30, 70), Colors.White),
+    };
+
+    static BitmapSource ChristmasBoard()
+    {
+        var visual = new DrawingVisual();
+        var face = new Typeface(new FontFamily("Arial Black"), FontStyles.Normal, FontWeights.Black, FontStretches.Normal);
+        using (var dc = visual.RenderOpen())
+            for (int i = 0; i < 8; i++)
+            {
+                var (text, back, fore) = ChristmasAds[i];
+                dc.DrawRectangle(new SolidColorBrush(back), null, new Rect(0, i * 64, 512, 64));
+                var ft = new FormattedText(text, System.Globalization.CultureInfo.InvariantCulture,
+                                           FlowDirection.LeftToRight, face, 40, new SolidColorBrush(fore), 1.0);
+                if (ft.Width > 480)
+                    ft.SetFontSize(40 * 480 / ft.Width);
+                dc.DrawText(ft, new Point((512 - ft.Width) / 2, i * 64 + (64 - ft.Height) / 2));
+                // a few snowflakes
+                var flake = new SolidColorBrush(Color.FromArgb(150, 255, 255, 255));
+                for (int k = 0; k < 6; k++)
+                    dc.DrawEllipse(flake, null, new Point((k * 97 + i * 41) % 512, i * 64 + (k * 23 + i * 7) % 60 + 2), 2.2, 2.2);
+            }
+        var target = new RenderTargetBitmap(512, 512, 96, 96, PixelFormats.Pbgra32);
+        target.Render(visual);
+        target.Freeze();
+        return target;
+    }
+
+    /// <summary>8 strips of the picture, 512 x 512.</summary>
+    static BitmapSource Strips(string picturePath)
+    {
+        if (picturePath == Christmas)
+            return ChristmasBoard();
+        var picture = new BitmapImage();
+        picture.BeginInit();
+        picture.CacheOption = BitmapCacheOption.OnLoad;
+        picture.UriSource = new Uri(picturePath);
+        picture.EndInit();
+        picture.Freeze();
+        var visual = new DrawingVisual();
+        using (var dc = visual.RenderOpen())
+        {
+            // A squarish picture is a whole board (8 ads, like the game's own);
+            // a wide one is one ad, put on every strip.
+            if (picture.PixelWidth < picture.PixelHeight * 2)
+                dc.DrawImage(picture, new Rect(0, 0, 512, 512));
+            else
+                for (int i = 0; i < 8; i++)
+                    dc.DrawImage(picture, new Rect(0, i * 64, 512, 64));
+        }
+        var target = new RenderTargetBitmap(512, 512, 96, 96, PixelFormats.Pbgra32);
+        target.Render(visual);
+        target.Freeze();
+        return target;
+    }
+
+    /// <summary>Puts the picture on every ad board (empty path removes them again), keeping other files.</summary>
+    public static void WriteMod(string dataFolder, string picturePath)
+    {
+        string path = Path.Combine(dataFolder, BigArchive.ModArchive);
+        var files = new List<(string, byte[])>();
+        if (File.Exists(path))
+            foreach (var e in BigArchive.Entries(path))
+                if (!IsAdBoard(e.Name))
+                    files.Add((e.Name, BigArchive.Read(path, e)));
+        if (picturePath.Length > 0)
+        {
+            if (picturePath != Christmas && !File.Exists(picturePath))
+                throw new FileNotFoundException("The ad board picture was not found: " + picturePath);
+            var strips = Strips(picturePath);
+            var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            for (int n = 0; n <= 6; n++)
+            {
+                string big = Path.Combine(dataFolder, $"data{n}.big");
+                if (!File.Exists(big))
+                    continue;
+                foreach (var e in BigArchive.Entries(big))
+                    if (IsAdBoard(e.Name) && seen.Add(e.Name))
+                    {
+                        try
+                        {
+                            files.Add((e.Name, NetTexture.Encode(BigArchive.Read(big, e), strips)));
+                        }
+                        catch (InvalidDataException)
+                        {
+                            // A board laid out differently keeps its own ads.
+                        }
+                    }
+            }
+        }
+        if (files.Count == 0)
+        {
+            File.Delete(path);
+            File.Delete(Path.ChangeExtension(path, ".bh"));
+            return;
+        }
+        BigArchive.Write(path, files);
+    }
+}

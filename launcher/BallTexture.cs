@@ -28,9 +28,26 @@ public static class BallTexture
         // Added later: kept after Rainbow so saved choices keep their index.
         ("Gold", 255, 196, 40),
         ("Silver", 205, 210, 220),
+        ("Chrome", 0, 0, 1),  // the browser logo's red, yellow, green and blue, in bands
+        ("My picture...", 0, 0, 2),  // the player's own picture, wrapped on the ball
+        ("Christmas", 0, 0, 3),  // candy-cane red, white and green bands
     };
 
     static bool IsRainbow(byte r, byte g, byte b) => r == 0 && g == 0 && b == 0;
+    static bool IsChrome(byte r, byte g, byte b) => r == 0 && g == 0 && b == 1;
+    public static bool IsPicture(int color) =>
+        color >= 0 && color < Colors.Length && Colors[color] is (_, 0, 0, 2);
+
+    static bool IsChristmas(byte r, byte g, byte b) => r == 0 && g == 0 && b == 3;
+
+    static readonly (byte, byte, byte)[] ChristmasColors =
+        { (215, 30, 40), (255, 255, 255), (20, 150, 60), (255, 255, 255) };
+
+    static readonly (byte, byte, byte)[] ChromeColors =
+        { (219, 68, 55), (244, 180, 0), (15, 157, 88), (66, 133, 244) };
+
+    /// <summary>The colour for a place across the texture (0..1) or a mip block number.</summary>
+    static Func<double, (byte, byte, byte)> painter = Hue;
 
     /// <summary>A bright colour for hue 0..1 (red, yellow, green, cyan, blue, magenta).</summary>
     static (byte, byte, byte) Hue(double h)
@@ -82,8 +99,17 @@ public static class BallTexture
     static uint D(byte[] b, int at) => (uint)(b[at] << 24 | b[at + 1] << 16 | b[at + 2] << 8 | b[at + 3]);
 
     /// <summary>Tints the colour map of one (unpacked) ball file; false if it is not laid out as expected.</summary>
-    static bool Tint(byte[] rx2, byte r, byte g, byte b) =>
-        Recolor(rx2, IsRainbow(r, g, b) ? null : c => Mul(c, r, g, b));
+    internal static bool Tint(byte[] rx2, byte r, byte g, byte b) =>
+        IsChrome(r, g, b) ? Banded(rx2, x => ChromeColors[(int)(x * 4) % 4])
+        : IsChristmas(r, g, b) ? Banded(rx2, x => ChristmasColors[(int)(x * 8) % 4])
+        : IsRainbow(r, g, b) ? Banded(rx2, x => Hue(3.0 * x))
+        : Recolor(rx2, c => Mul(c, r, g, b));
+
+    static bool Banded(byte[] rx2, Func<double, (byte, byte, byte)> colorAt)
+    {
+        painter = colorAt;
+        return Recolor(rx2, null);
+    }
 
     /// <summary>Maps every block of the first (DXT1) texture; null = rainbow by position.</summary>
     static bool Recolor(byte[] rx2, Func<int, int>? map)
@@ -123,14 +149,14 @@ public static class BallTexture
                 int at = start + (bw >= 32 ? TiledOffset(bx, by, bw) : (by * bw + bx) * 8);
                 if (at + 8 > end || done[(at - start) / 8])
                     continue;
-                var (cr, cg, cb) = Hue(3.0 * bx / bw);
+                var (cr, cg, cb) = painter((double)bx / bw);
                 TintBlock(rx2, at, swap, cr, cg, cb);
                 done[(at - start) / 8] = true;
             }
         for (int k = 0; k < done.Length; k++)
             if (!done[k])
             {
-                var (cr, cg, cb) = Hue(k / 64.0);
+                var (cr, cg, cb) = painter(k / 64.0 % 1);
                 TintBlock(rx2, start + k * 8, swap, cr, cg, cb);
             }
         return true;
@@ -190,7 +216,7 @@ public static class BallTexture
     /// Puts tinted copies of every ball in data7 (colour index 0 removes them
     /// again), keeping any other files there.
     /// </summary>
-    public static void WriteMod(string dataFolder, int color)
+    public static void WriteMod(string dataFolder, int color, string picturePath = "")
     {
         string path = Path.Combine(dataFolder, BigArchive.ModArchive);
         var files = new List<(string, byte[])>();
@@ -198,7 +224,31 @@ public static class BallTexture
             foreach (var e in BigArchive.Entries(path))
                 if (!IsBall(e.Name))
                     files.Add((e.Name, BigArchive.Read(path, e)));
-        if (color > 0 && color < Colors.Length)
+        if (IsPicture(color))
+        {
+            if (!File.Exists(picturePath))
+                throw new FileNotFoundException("The ball picture was not found: " + picturePath);
+            var picture = new System.Windows.Media.Imaging.BitmapImage();
+            picture.BeginInit();
+            picture.CacheOption = System.Windows.Media.Imaging.BitmapCacheOption.OnLoad;
+            picture.UriSource = new Uri(picturePath);
+            picture.EndInit();
+            picture.Freeze();
+            foreach (var (name, archive, entry) in Originals(dataFolder))
+            {
+                byte[] data = BigArchive.Read(archive, entry);
+                try
+                {
+                    // Only the colour map's big levels: what follows it is the normal map.
+                    files.Add((name, NetTexture.Encode(data, picture, 512 * 512 / 2 + 256 * 256 / 2)));
+                }
+                catch (InvalidDataException)
+                {
+                    // A ball laid out differently keeps its own look.
+                }
+            }
+        }
+        else if (color > 0 && color < Colors.Length)
         {
             var (_, r, g, b) = Colors[color];
             foreach (var (name, archive, entry) in Originals(dataFolder))

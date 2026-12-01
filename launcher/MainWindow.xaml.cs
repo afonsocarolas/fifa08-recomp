@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Diagnostics;
 using System.Linq;
 using System.IO;
@@ -17,7 +18,9 @@ public partial class MainWindow : Window
 
     public MainWindow()
     {
+        SetColors(ChristmasOn);  // before the window is built: its styles take the colours once
         InitializeComponent();
+        ApplyChristmasLook();
         LoadIntoControls();
         UpdateStatus();
     }
@@ -32,6 +35,7 @@ public partial class MainWindow : Window
         for (int i = 1; i <= System.Windows.Forms.Screen.AllScreens.Length; i++)
             MonitorBox.Items.Add(new ComboBoxItem { Content = $"Monitor {i}", Tag = i });
         SelectByTag(MonitorBox, settings.Monitor);
+        FillScreenBox.IsChecked = settings.FillScreen;
 
         (settings.RenderScale switch { 2 => Scale2, 3 => Scale3, _ => Scale1 }).IsChecked = true;
         (settings.Upscaling switch { "bilinear" => UpBilinear, "cas" => UpCas, _ => UpFsr }).IsChecked = true;
@@ -41,6 +45,9 @@ public partial class MainWindow : Window
         for (int i = 0; i < BallTexture.Colors.Length; i++)
             BallColorBox.Items.Add(new ComboBoxItem { Content = BallTexture.Colors[i].name, Tag = i });
         SelectByTag(BallColorBox, settings.BallColor);
+        BallColorBox.SelectionChanged += OnBallColorChosen;
+        SelectByTag(AdBox, settings.AdPicture == AdBoards.Christmas ? 2 : settings.AdPicture.Length > 0 ? 1 : 0);
+        AdBox.SelectionChanged += OnAdChosen;
         SelectByTag(BallBounceBox, settings.BallBounce);
         SelectByTag(GravityBox, settings.Gravity);
         SelectByTag(GameSpeedBox, settings.GameSpeed);
@@ -57,6 +64,7 @@ public partial class MainWindow : Window
         settings.Fullscreen = FullscreenRadio.IsChecked == true;
         settings.WindowSize = (WindowSizeBox.SelectedItem as ComboBoxItem)?.Content as string ?? "1280x720";
         settings.Monitor = (MonitorBox.SelectedItem as ComboBoxItem)?.Tag as int? ?? 0;
+        settings.FillScreen = FillScreenBox.IsChecked == true;
         settings.RenderScale = Scale3.IsChecked == true ? 3 : Scale2.IsChecked == true ? 2 : 1;
         settings.Upscaling = UpBilinear.IsChecked == true ? "bilinear" : UpCas.IsChecked == true ? "cas" : "fsr";
         settings.Sharpness = (int)SharpnessSlider.Value;
@@ -211,6 +219,115 @@ public partial class MainWindow : Window
         }
     }
 
+    /// <summary>"My picture..." asks for the picture each time it is picked.</summary>
+    void OnBallColorChosen(object sender, SelectionChangedEventArgs e)
+    {
+        if (!loaded || BallColorBox.SelectedItem is not ComboBoxItem { Tag: int color } || !BallTexture.IsPicture(color))
+            return;
+        var dialog = new Microsoft.Win32.OpenFileDialog
+        {
+            Title = "Choose a picture for the ball",
+            Filter = "Pictures|*.png;*.jpg;*.jpeg;*.bmp;*.gif|All files|*.*",
+        };
+        if (dialog.ShowDialog(this) == true)
+            settings.BallPicture = dialog.FileName;
+        else if (settings.BallPicture.Length == 0)
+            SelectByTag(BallColorBox, 0);
+    }
+
+    /// <summary>"My picture..." on the ad boards asks for the picture; "Original" forgets it.</summary>
+    void OnAdChosen(object sender, SelectionChangedEventArgs e)
+    {
+        if (!loaded)
+            return;
+        string tag = (AdBox.SelectedItem as ComboBoxItem)?.Tag as string ?? "0";
+        if (tag != "1")
+        {
+            settings.AdPicture = tag == "2" ? AdBoards.Christmas : "";
+            return;
+        }
+        var dialog = new Microsoft.Win32.OpenFileDialog
+        {
+            Title = "Choose a picture for the ad boards (wide pictures fit best)",
+            Filter = "Pictures|*.png;*.jpg;*.jpeg;*.bmp;*.gif|All files|*.*",
+        };
+        if (dialog.ShowDialog(this) == true)
+            settings.AdPicture = dialog.FileName;
+        else if (settings.AdPicture.Length == 0 || settings.AdPicture == AdBoards.Christmas)
+        {
+            settings.AdPicture = "";
+            SelectByTag(AdBox, 0);
+        }
+    }
+
+    bool ChristmasOn => settings.ChristmasLook == 1 || settings.ChristmasLook == 0 && DateTime.Now.Month == 12;
+
+    void OnChristmasLook(object sender, RoutedEventArgs e)
+    {
+        settings.ChristmasLook = ChristmasBox.IsChecked == true ? 1 : 2;
+        settings.Save();
+        ApplyChristmasLook();
+    }
+
+    static void SetColors(bool christmas)
+    {
+        void Set(string key, string normal, string festive) =>
+            Application.Current.Resources[key] = new System.Windows.Media.SolidColorBrush(
+                (System.Windows.Media.Color)System.Windows.Media.ColorConverter.ConvertFromString(christmas ? festive : normal));
+        Set("Bg", "#14171C", "#0F2318");
+        Set("Panel", "#1D2128", "#173322");
+        Set("Line", "#2C323C", "#2E5A3C");
+        Set("Accent", "#E2B33C", "#E0464A");
+    }
+
+    readonly System.Windows.Threading.DispatcherTimer snowTimer = new() { Interval = TimeSpan.FromMilliseconds(33) };
+    readonly List<(System.Windows.Shapes.Ellipse flake, double speed, double drift)> flakes = new();
+
+    /// <summary>Christmas colours and falling snow, or the normal look.</summary>
+    void ApplyChristmasLook()
+    {
+        bool on = ChristmasOn;
+        ChristmasBox.IsChecked = on;
+        SetColors(on);  // the styles use DynamicResource, so this applies at once
+        Snow.Children.Clear();
+        flakes.Clear();
+        snowTimer.Stop();
+        if (!on)
+            return;
+        var rnd = new Random();
+        for (int i = 0; i < 70; i++)
+        {
+            double size = 2 + rnd.NextDouble() * 4;
+            var flake = new System.Windows.Shapes.Ellipse
+            {
+                Width = size, Height = size,
+                Fill = new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromArgb((byte)(120 + rnd.Next(120)), 255, 255, 255)),
+            };
+            System.Windows.Controls.Canvas.SetLeft(flake, rnd.NextDouble() * 820);
+            System.Windows.Controls.Canvas.SetTop(flake, rnd.NextDouble() * 900);
+            Snow.Children.Add(flake);
+            flakes.Add((flake, 0.6 + size * 0.25, rnd.NextDouble() * 2 * Math.PI));
+        }
+        snowTimer.Tick -= MoveSnow;
+        snowTimer.Tick += MoveSnow;
+        snowTimer.Start();
+    }
+
+    void MoveSnow(object? sender, EventArgs e)
+    {
+        double height = Math.Max(Snow.ActualHeight, 100), width = Math.Max(Snow.ActualWidth, 100);
+        double t = Environment.TickCount64 / 1000.0;
+        foreach (var (flake, speed, drift) in flakes)
+        {
+            double y = System.Windows.Controls.Canvas.GetTop(flake) + speed;
+            double x = System.Windows.Controls.Canvas.GetLeft(flake) + Math.Sin(t + drift) * 0.4;
+            if (y > height)
+                y = -6;
+            System.Windows.Controls.Canvas.SetTop(flake, y);
+            System.Windows.Controls.Canvas.SetLeft(flake, (x + width) % width);
+        }
+    }
+
     void OnRelax(object sender, RoutedEventArgs e) => new RelaxWindow { Owner = this }.Show();
 
     /// <summary>Copies the game files out of an Xbox 360 ISO into the Game folder next to the launcher.</summary>
@@ -334,14 +451,31 @@ public partial class MainWindow : Window
             UpdateStatus();
             return;
         }
-        if (settings.BallColor != settings.BallColorWritten)
+        if (settings.AdPicture != settings.AdPictureWritten)
+        {
+            try
+            {
+                StatusText.Text = "Putting up your ad boards...";
+                AdBoards.WriteMod(data, settings.AdPicture);
+                settings.AdPictureWritten = settings.AdPicture;
+                settings.Save();
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show(this, ex.Message, "Could not change the ad boards", MessageBoxButton.OK,
+                                MessageBoxImage.Warning);
+            }
+        }
+        if (settings.BallColor != settings.BallColorWritten ||
+            BallTexture.IsPicture(settings.BallColor) && settings.BallPicture != settings.BallPictureWritten)
         {
             try
             {
                 StatusText.Text = "Painting the balls...";
                 Cursor = System.Windows.Input.Cursors.Wait;
-                BallTexture.WriteMod(data, settings.BallColor);
+                BallTexture.WriteMod(data, settings.BallColor, settings.BallPicture);
                 settings.BallColorWritten = settings.BallColor;
+                settings.BallPictureWritten = settings.BallPicture;
                 settings.Save();
             }
             catch (Exception ex)

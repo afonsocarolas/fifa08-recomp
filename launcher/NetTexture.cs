@@ -253,7 +253,7 @@ public static class NetTexture
     }
 
     /// <summary>Replaces the image (and every mip level that fits) in a net texture file.</summary>
-    public static byte[] Encode(byte[] template, BitmapSource picture)
+    public static byte[] Encode(byte[] template, BitmapSource picture, int maxBytes = int.MaxValue)
     {
         var l = Parse(template);
         var output = (byte[])template.Clone();
@@ -261,7 +261,7 @@ public static class NetTexture
         while (w >= 4 && h >= 4)
         {
             int bw = w / 4, bh = h / 4, levelSize = Math.Max(bw, 32) * Math.Max(bh, 32) * 8;
-            if (offset + levelSize > output.Length)
+            if (offset + levelSize > output.Length || offset + levelSize - l.DataStart > maxBytes)
                 break;
             byte[] px = Pixels(picture, w, h);
             for (int by = 0; by < bh; by++)

@@ -17,6 +17,8 @@ public sealed class LauncherSettings
     public int Sharpness { get; set; } = 80;           // 0..100
 
     public int FrameRate { get; set; } = 60;           // 0 = unlimited
+    public int ChristmasLook { get; set; } = 0;        // 0 in December, 1 always, 2 never
+    public bool FillScreen { get; set; } = false;      // stretch the 16:9 picture over a differently shaped screen
     public int BallSize { get; set; } = 0;             // percent of the original, 0 = original
     public int BallBounce { get; set; } = 0;           // percent of the original bounciness, 0 = original
     public int Gravity { get; set; } = 0;              // percent of the original gravity (17 = Moon), 0 = original
@@ -26,6 +28,10 @@ public sealed class LauncherSettings
     public int PitchThemeWritten { get; set; } = 0;    // the theme data7's grass texture is made for
     public int BallColor { get; set; } = 0;           // BallTexture.Colors index, 0 = original
     public int BallColorWritten { get; set; } = 0;     // the colour the balls in data7 have now
+    public string BallPicture { get; set; } = "";      // picture file for the "My picture..." ball
+    public string BallPictureWritten { get; set; } = "";
+    public string AdPicture { get; set; } = "";        // picture on every ad board, "" = original
+    public string AdPictureWritten { get; set; } = "";
     public int Beginner { get; set; } = 0;            // steps below Amateur when Amateur is picked, 0 = off
 
     public int NetWidth { get; set; } = 0;             // goal net size in cm, 0 = original (744)
@@ -75,6 +81,8 @@ public sealed class LauncherSettings
             args.Add($"--window_width={w}");
             args.Add($"--window_height={h}");
         }
+        if (FillScreen)
+            args.Add("--present_letterbox=false");
         if (Monitor > 0)
             args.Add($"--monitor={Monitor}");
 

@@ -70,6 +70,14 @@ public partial class GoalNetWindow : Window
 
     // Texture choice: the combo box lists "Original", the game's 8 net textures, then "My picture".
     const int OriginalTexture = 0, PictureTexture = NetTexture.Count + 1;
+
+    // Solid net colours (after "My picture", so saved choices keep their place):
+    // the white net tinted, white parts take the colour.
+    static readonly (string name, byte r, byte g, byte b)[] NetColors =
+    {
+        ("Red net", 230, 40, 40), ("Blue net", 50, 110, 255), ("Gold net", 255, 200, 50),
+        ("Green net", 40, 200, 80), ("Pink net", 255, 110, 190), ("Black net", 55, 55, 60),
+    };
     string picturePath = "";
     string savedTexture;
     readonly List<(TextBox box, Limit limit, Func<int> get, Action<int> set)> fields;
@@ -139,6 +147,7 @@ public partial class GoalNetWindow : Window
         var choices = new List<string> { "Original (each stadium's own)" };
         choices.AddRange(NetTexture.StyleNames);
         choices.Add("My picture");
+        choices.AddRange(Array.ConvertAll(NetColors, c => c.name));
         TextureBox.ItemsSource = choices;
         var softnessChoices = new List<string>(Array.ConvertAll(Softness, s => s.name)) { "Custom" };
         SoftnessBox.ItemsSource = softnessChoices;
@@ -163,6 +172,8 @@ public partial class GoalNetWindow : Window
                 return "";
             if (i == PictureTexture)
                 return picturePath.Length > 0 ? "picture:" + picturePath : "";
+            if (i > PictureTexture)
+                return $"color:{i - PictureTexture - 1}";
             return $"style:{i - 1}";
         }
     }
@@ -171,6 +182,8 @@ public partial class GoalNetWindow : Window
     {
         if (setting.StartsWith("style:") && int.TryParse(setting[6..], out int n) && n >= 0 && n < NetTexture.Count)
             TextureBox.SelectedIndex = n + 1;
+        else if (setting.StartsWith("color:") && int.TryParse(setting[6..], out int c) && c >= 0 && c < NetColors.Length)
+            TextureBox.SelectedIndex = PictureTexture + 1 + c;
         else if (setting.StartsWith("picture:"))
         {
             picturePath = setting[8..];
@@ -229,6 +242,14 @@ public partial class GoalNetWindow : Window
             var picture = LoadPicture(picturePath);
             for (int n = 0; n < NetTexture.Count; n++)
                 textures[n] = NetTexture.Encode(NetTexture.Original(dataFolder, n), picture);
+        }
+        else if (choice > PictureTexture)
+        {
+            var (_, r, g, b) = NetColors[choice - PictureTexture - 1];
+            byte[] white = (byte[])NetTexture.Original(dataFolder, 0).Clone();
+            BallTexture.Tint(white, r, g, b);
+            for (int n = 0; n < NetTexture.Count; n++)
+                textures[n] = white;
         }
         else
         {
