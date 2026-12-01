@@ -30,6 +30,9 @@
 #include <rex/ppc/context.h>
 #include <rex/ppc/func.h>
 
+#include "bighead_patch.h"
+#include "camera_patch.h"
+
 #ifdef _WIN32
 #include <windows.h>
 #include <mfapi.h>

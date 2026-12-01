@@ -20,6 +20,7 @@ public partial class MainWindow : Window
     {
         SetColors(ChristmasOn);  // before the window is built: its styles take the colours once
         InitializeComponent();
+        MaxHeight = SystemParameters.WorkArea.Height;  // small screens: the cards scroll, PLAY stays
         ApplyChristmasLook();
         LoadIntoControls();
         UpdateStatus();
@@ -53,9 +54,16 @@ public partial class MainWindow : Window
         SelectByTag(ScoreLogoBox, settings.ScoreFull.Length > 0 ? 2 : settings.ScoreLogo.Length > 0 ? 1 : 0);
         ScoreLogoBox.SelectionChanged += OnScoreLogoChosen;
         SelectByTag(RetroBox, settings.RetroSound);
+        SelectByString(AntiAliasBox, settings.AntiAlias);
+        SelectByTag(AnisoBox, settings.Anisotropic is -1 or 3 or 4 or 5 ? settings.Anisotropic : 3);
         SelectByTag(MusicBox, settings.MenuMusic.Length > 0 ? 1 : 0);
         MusicBox.SelectionChanged += OnMusicChosen;
         SelectByTag(GoalPartyBox, settings.GoalParty ? 1 : 0);
+        SelectByTag(HeadBox, settings.BigHead);
+        SelectByString(PostBox, settings.PostColor);
+        SelectByTag(CamHeightBox, settings.CameraHeight);
+        SelectByTag(CamDistanceBox, settings.CameraDistance);
+        SelectByTag(CamZoomBox, settings.CameraZoom);
         AdBox.SelectionChanged += OnAdChosen;
         SelectByTag(BallBounceBox, settings.BallBounce);
         SelectByTag(GravityBox, settings.Gravity);
@@ -76,7 +84,14 @@ public partial class MainWindow : Window
         settings.FillScreen = FillScreenBox.IsChecked == true;
         settings.ScoreColor = (ScoreColorBox.SelectedItem as ComboBoxItem)?.Tag as int? ?? 0;
         settings.RetroSound = int.Parse((RetroBox.SelectedItem as ComboBoxItem)?.Tag as string ?? "0");
+        settings.AntiAlias = (AntiAliasBox.SelectedItem as ComboBoxItem)?.Tag as string ?? "none";
+        settings.Anisotropic = int.Parse((AnisoBox.SelectedItem as ComboBoxItem)?.Tag as string ?? "3");
         settings.GoalParty = (GoalPartyBox.SelectedItem as ComboBoxItem)?.Tag as string == "1";
+        settings.BigHead = int.Parse((HeadBox.SelectedItem as ComboBoxItem)?.Tag as string ?? "0");
+        settings.PostColor = (PostBox.SelectedItem as ComboBoxItem)?.Tag as string ?? "";
+        settings.CameraHeight = int.Parse((CamHeightBox.SelectedItem as ComboBoxItem)?.Tag as string ?? "0");
+        settings.CameraDistance = int.Parse((CamDistanceBox.SelectedItem as ComboBoxItem)?.Tag as string ?? "0");
+        settings.CameraZoom = int.Parse((CamZoomBox.SelectedItem as ComboBoxItem)?.Tag as string ?? "0");
         settings.RenderScale = Scale3.IsChecked == true ? 3 : Scale2.IsChecked == true ? 2 : 1;
         settings.Upscaling = UpBilinear.IsChecked == true ? "bilinear" : UpCas.IsChecked == true ? "cas" : "fsr";
         settings.Sharpness = (int)SharpnessSlider.Value;
@@ -112,6 +127,22 @@ public partial class MainWindow : Window
     {
         box.SelectedItem = box.Items.OfType<ComboBoxItem>().FirstOrDefault(i => (string)i.Content == content)
                            ?? box.Items[0];
+    }
+
+    static void SelectByString(ComboBox box, string value)
+    {
+        box.SelectedItem = box.Items.OfType<ComboBoxItem>().FirstOrDefault(i => (string)i.Tag == value)
+                           ?? box.Items[0];
+    }
+
+    /// <summary>Low / Medium / High / Ultra: resolution, smooth edges and texture sharpness together.</summary>
+    void OnGraphicsPreset(object sender, RoutedEventArgs e)
+    {
+        int level = int.Parse((string)((Button)sender).Tag);
+        (level switch { 0 or 1 => Scale1, 2 => Scale2, _ => Scale3 }).IsChecked = true;
+        SelectByString(AntiAliasBox, level switch { 0 => "none", 3 => "fxaa_extreme", _ => "fxaa" });
+        SelectByTag(AnisoBox, level switch { 0 => -1, 1 => 3, 2 => 4, _ => 5 });
+        StatusText.Text = $"{((Button)sender).Content} graphics picked. Press Play to see them.";
     }
 
     static void SelectByTag(ComboBox box, int value)

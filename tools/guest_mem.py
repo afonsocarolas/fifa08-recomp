@@ -34,7 +34,7 @@ k32.ReadProcessMemory.argtypes = [wt.HANDLE, ctypes.c_uint64, ctypes.c_void_p, c
 
 def open_process(name):
     out = subprocess.run(["tasklist", "/FI", f"IMAGENAME eq {name}", "/FO", "CSV", "/NH"],
-                         capture_output=True, text=True).stdout
+                         capture_output=True, text=True, errors="replace").stdout
     pids = [int(l.split('","')[1]) for l in out.splitlines() if l.startswith('"')]
     if not pids:
         raise SystemExit(f"{name} not running")

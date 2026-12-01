@@ -45,6 +45,8 @@
 #include <rex/ppc/func.h>
 #include <rex/system/kernel_state.h>
 
+#include "posts_patch.h"
+
 REXCVAR_DEFINE_INT32(ball_size, 0, "Game", "Ball size in percent of the original (0 = original)");
 REXCVAR_DEFINE_INT32(gravity, 0, "Game", "Gravity in percent of the original (17 = Moon, 0 = original)");
 REXCVAR_DEFINE_INT32(ball_bounce, 0, "Game", "Ball bounciness in percent of the original (0 = original)");
@@ -219,6 +221,7 @@ inline void IceScan() {
 }
 
 inline void StartIceWatch() {
+  fifa08::posts::Start();  // goal post colour, same kind of memory watch
   if (!PitchTheme())
     return;
   std::thread([] {

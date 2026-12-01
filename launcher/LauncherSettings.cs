@@ -25,6 +25,13 @@ public sealed class LauncherSettings
     public string ScoreWritten { get; set; } = "0|";   // what data7's scoreboard holds now
     public string MenuMusic { get; set; } = "";        // own song for the menus, "" = FIFA's music
     public bool GoalParty { get; set; } = false;       // snow party after goals (ReShade effect)
+    public string AntiAlias { get; set; } = "none";     // swap_post_effect: none, fxaa, fxaa_extreme
+    public int Anisotropic { get; set; } = 3;          // anisotropic_override: -1 game's own, 3 = 4x .. 5 = 16x
+    public int BigHead { get; set; } = 0;              // head size percent, 0 = original
+    public string PostColor { get; set; } = "";        // goal post colour RRGGBB, "" = original white
+    public int CameraHeight { get; set; } = 0;         // match camera height percent, 0 = original
+    public int CameraDistance { get; set; } = 0;       // match camera distance percent, 0 = original
+    public int CameraZoom { get; set; } = 0;           // match camera zoom percent, 0 = original
     public int RetroSound { get; set; } = 0;           // 0 off .. 3 very crunchy      // stretch the 16:9 picture over a differently shaped screen
     public int BallSize { get; set; } = 0;             // percent of the original, 0 = original
     public int BallBounce { get; set; } = 0;           // percent of the original bounciness, 0 = original
@@ -91,6 +98,10 @@ public sealed class LauncherSettings
         }
         if (FillScreen)
             args.Add("--present_letterbox=false");
+        if (AntiAlias is "fxaa" or "fxaa_extreme")
+            args.Add($"--swap_post_effect={AntiAlias}");
+        if (Anisotropic != 3)
+            args.Add($"--anisotropic_override={Math.Clamp(Anisotropic, -1, 5)}");
         if (Monitor > 0)
             args.Add($"--monitor={Monitor}");
 
@@ -132,6 +143,16 @@ public sealed class LauncherSettings
             args.Add($"--retro_sound={Math.Clamp(RetroSound, 1, 3)}");
         if (MenuMusic.Length > 0 && File.Exists(MenuMusic))
             args.Add($"--menu_music={MenuMusic}");
+        if (BigHead > 0 && BigHead != 100)
+            args.Add($"--big_head={Math.Clamp(BigHead, 25, 400)}");
+        if (PostColor.Length == 6)
+            args.Add($"--goal_post_color={PostColor}");
+        if (CameraHeight > 0 && CameraHeight != 100)
+            args.Add($"--camera_height={CameraHeight}");
+        if (CameraDistance > 0 && CameraDistance != 100)
+            args.Add($"--camera_distance={CameraDistance}");
+        if (CameraZoom > 0 && CameraZoom != 100)
+            args.Add($"--camera_zoom={CameraZoom}");
         if (GoalParty)
             args.Add("--goal_party=true");
         if (Beginner > 0)

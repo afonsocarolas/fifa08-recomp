@@ -234,12 +234,25 @@ inline void ArmFromHook(uint32_t guest, uint32_t len, const char* site) {
 inline void Start() {
   std::string a = REXCVAR_GET(watch_addr);
   if (a.empty()) return;
-  uint32_t guest = uint32_t(std::strtoul(a.c_str(), nullptr, 16));
   Setup();
   int at = REXCVAR_GET(watch_at), len = REXCVAR_GET(watch_len);
-  std::thread([guest, at, len] {
+  std::thread([a, at, len] {
     std::this_thread::sleep_for(std::chrono::seconds(at));
-    ArmRange(guest, uint32_t(len));
+    // "file:<path>": the address is read from that file at watch_at, so a
+    // live memory search can pick it during the same run.
+    std::string text = a;
+    if (text.rfind("file:", 0) == 0) {
+      FILE* f = std::fopen(text.c_str() + 5, "r");
+      char buf[32] = {};
+      if (f) {
+        std::fgets(buf, sizeof buf, f);
+        std::fclose(f);
+      }
+      text = buf;
+    }
+    uint32_t guest = uint32_t(std::strtoul(text.c_str(), nullptr, 16));
+    if (guest)
+      ArmRange(guest, uint32_t(len));
   }).detach();
 }
 
