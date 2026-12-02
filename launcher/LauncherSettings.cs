@@ -24,9 +24,14 @@ public sealed class LauncherSettings
     public string ScoreFull { get; set; } = "";        // a whole scoreboard picture (overrides colour and logo)        // picture instead of "EA SPORTS" on the scoreboard
     public string ScoreWritten { get; set; } = "0|";   // what data7's scoreboard holds now
     public string MenuMusic { get; set; } = "";        // own song for the menus, "" = FIFA's music
-    public bool GoalParty { get; set; } = false;       // snow party after goals (ReShade effect)
+    public bool GoalParty { get; set; } = false;       // party after goals (ReShade effects)
+    public int GoalPartyStyle { get; set; } = 1;       // 1 snow, 2 fireworks, 3 both
+    public bool Disco { get; set; } = false;           // disco stadium (ReShade effect)
+    public int Weather { get; set; } = 0;              // 0 clear, 1 rain, 2 storm, 3 fog, 4 cloudy, 5 snow (ReShade)
+    public string ChannelLogo { get; set; } = "";      // picture for the TV channel logo (ReShade effect), "" = off
     public string AntiAlias { get; set; } = "none";     // swap_post_effect: none, fxaa, fxaa_extreme
     public int Anisotropic { get; set; } = 3;          // anisotropic_override: -1 game's own, 3 = 4x .. 5 = 16x
+    public int FpsCounter { get; set; } = -1;          // -1 off, 0..3 corner (top left, top right, bottom left, bottom right)
     public int BigHead { get; set; } = 0;              // head size percent, 0 = original
     public string PostColor { get; set; } = "";        // goal post colour RRGGBB, "" = original white
     public int CameraHeight { get; set; } = 0;         // match camera height percent, 0 = original
@@ -37,11 +42,15 @@ public sealed class LauncherSettings
     public int BallBounce { get; set; } = 0;           // percent of the original bounciness, 0 = original
     public int Gravity { get; set; } = 0;              // percent of the original gravity (17 = Moon), 0 = original
     public int GameSpeed { get; set; } = 0;            // match speed percent, 0 = original
+    public bool EndlessMatch { get; set; } = false;    // halves never end (Training mode+)
+    public int Keepers { get; set; } = 0;              // 0 normal, 1 frozen, 2 wandering (Training mode+)
     public int Crowd { get; set; } = 0;                // 0 FIFA's crowd, 1 PES 6's (built from the player's ISO)
     public int PitchTheme { get; set; } = 0;           // 0 normal, 1 ice (slides too), 2 lava, 3 desert, 4 neon
     public int PitchThemeWritten { get; set; } = 0;    // the theme data7's grass texture is made for
     public int BallColor { get; set; } = 0;           // BallTexture.Colors index, 0 = original
     public int BallColorWritten { get; set; } = 0;     // the colour the balls in data7 have now
+    public int RefereeColor { get; set; } = 0;         // RefereeKit.Colors index, 0 = original
+    public int RefereeColorWritten { get; set; } = 0;  // the colour the referee kits in data7 have now
     public string BallPicture { get; set; } = "";      // picture file for the "My picture..." ball
     public string BallPictureWritten { get; set; } = "";
     public string AdPicture { get; set; } = "";        // picture on every ad board, "" = original
@@ -55,6 +64,9 @@ public sealed class LauncherSettings
     public int NetPoleHeight { get; set; } = 0;        // 0 = original (91)
     public int NetPoleBack { get; set; } = 0;          // 0 = original (61)
     public int NetLift { get; set; } = 0;              // box net: back of the roof raised, cm (0 = flat)
+    public double NetTightness { get; set; } = 0;         // net tightness (1.01 = original, lower = baggier), 0 = original
+    public int NetBounce { get; set; } = 0;               // ball bounce off the net in percent, 0 = original
+    public bool NetPesStyle { get; set; } = false;        // old setting (PES 6 style), read once as tightness 0.93 / bounce 30
     public double NetSoftness { get; set; } = 0;          // net shape passes per step, 0 = original (3); fewer = softer
     public string NetTexture { get; set; } = "";       // "" = original, "style:N" or "picture:<file>"
 
@@ -102,6 +114,11 @@ public sealed class LauncherSettings
             args.Add($"--swap_post_effect={AntiAlias}");
         if (Anisotropic != 3)
             args.Add($"--anisotropic_override={Math.Clamp(Anisotropic, -1, 5)}");
+        if (FpsCounter is >= 0 and <= 3)
+        {
+            args.Add("--fps_counter=true");
+            args.Add($"--fps_counter_corner={FpsCounter}");
+        }
         if (Monitor > 0)
             args.Add($"--monitor={Monitor}");
 
@@ -123,8 +140,18 @@ public sealed class LauncherSettings
             if (NetLift != 0)
                 args.Add($"--goalnet_lift={NetLift}");
         }
-        if (NetSoftness > 0)
-            args.Add(FormattableString.Invariant($"--goalnet_iterations={NetSoftness:0.##}"));
+        if (NetPesStyle && NetTightness == 0)
+            (NetTightness, NetBounce, NetPesStyle) = (0.93, 30, false);
+        // "Random" net style: a different one for every match (this Play).
+        var (passes, tight, bounce) = NetBounce == GoalNetWindow.RandomBounce
+            ? GoalNetWindow.RandomStyle()
+            : (NetSoftness, NetTightness, NetBounce);
+        if (passes > 0)
+            args.Add(FormattableString.Invariant($"--goalnet_iterations={Math.Max(1, passes):0.##}"));
+        if (tight > 0)
+            args.Add(FormattableString.Invariant($"--goalnet_tightness={tight:0.###}"));
+        if (bounce > 0)
+            args.Add($"--goalnet_bounce={bounce}");
         if (BallSize > 0 && BallSize != 100)
             args.Add($"--ball_size={Math.Clamp(BallSize, 25, 500)}");
         if (BallBounce > 0 && BallBounce != 100)
@@ -133,6 +160,10 @@ public sealed class LauncherSettings
             args.Add($"--gravity={Math.Clamp(Gravity, 5, 300)}");
         if (GameSpeed > 0 && GameSpeed != 100)
             args.Add($"--game_speed={Math.Clamp(GameSpeed, 25, 200)}");
+        if (EndlessMatch)
+            args.Add("--endless_match=true");
+        if (Keepers is 1 or 2)
+            args.Add($"--no_goalkeeper={Keepers}");
         if (PitchTheme == 1)
             args.Add("--ice_pitch=true");
         if (PitchTheme > 0)

@@ -7,6 +7,8 @@ using System.Threading;
 using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Media;
+using System.Windows.Media.Imaging;
 
 namespace Fifa08Launcher;
 
@@ -47,6 +49,9 @@ public partial class MainWindow : Window
             BallColorBox.Items.Add(new ComboBoxItem { Content = BallTexture.Colors[i].name, Tag = i });
         SelectByTag(BallColorBox, settings.BallColor);
         BallColorBox.SelectionChanged += OnBallColorChosen;
+        for (int i = 0; i < RefereeKit.Colors.Length; i++)
+            RefereeBox.Items.Add(new ComboBoxItem { Content = RefereeKit.Colors[i].name, Tag = i });
+        SelectByTag(RefereeBox, settings.RefereeColor);
         SelectByTag(AdBox, settings.AdPicture == AdBoards.Christmas ? 2 : settings.AdPicture.Length > 0 ? 1 : 0);
         for (int i = 0; i < Scoreboard.Colors.Length; i++)
             ScoreColorBox.Items.Add(new ComboBoxItem { Content = Scoreboard.Colors[i].name, Tag = i });
@@ -58,7 +63,14 @@ public partial class MainWindow : Window
         SelectByTag(AnisoBox, settings.Anisotropic is -1 or 3 or 4 or 5 ? settings.Anisotropic : 3);
         SelectByTag(MusicBox, settings.MenuMusic.Length > 0 ? 1 : 0);
         MusicBox.SelectionChanged += OnMusicChosen;
-        SelectByTag(GoalPartyBox, settings.GoalParty ? 1 : 0);
+        SelectByTag(GoalPartyBox, settings.GoalParty ? Math.Clamp(settings.GoalPartyStyle, 1, 3) : 0);
+        SelectByTag(DiscoBox, settings.Disco ? 1 : 0);
+        SelectByTag(EndlessBox, settings.EndlessMatch ? 1 : 0);
+        SelectByTag(KeeperBox, settings.Keepers is 1 or 2 ? settings.Keepers : 0);
+        SelectByTag(FpsBox, settings.FpsCounter is >= 0 and <= 3 ? settings.FpsCounter : -1);
+        SelectByTag(WeatherBox, settings.Weather);
+        SelectByTag(ChannelLogoBox, settings.ChannelLogo.Length > 0 ? 1 : 0);
+        ChannelLogoBox.SelectionChanged += OnChannelLogoChosen;
         SelectByTag(HeadBox, settings.BigHead);
         SelectByString(PostBox, settings.PostColor);
         SelectByTag(CamHeightBox, settings.CameraHeight);
@@ -86,7 +98,15 @@ public partial class MainWindow : Window
         settings.RetroSound = int.Parse((RetroBox.SelectedItem as ComboBoxItem)?.Tag as string ?? "0");
         settings.AntiAlias = (AntiAliasBox.SelectedItem as ComboBoxItem)?.Tag as string ?? "none";
         settings.Anisotropic = int.Parse((AnisoBox.SelectedItem as ComboBoxItem)?.Tag as string ?? "3");
-        settings.GoalParty = (GoalPartyBox.SelectedItem as ComboBoxItem)?.Tag as string == "1";
+        int party = int.Parse((GoalPartyBox.SelectedItem as ComboBoxItem)?.Tag as string ?? "0");
+        settings.GoalParty = party > 0;
+        if (party > 0)
+            settings.GoalPartyStyle = party;
+        settings.Disco = (DiscoBox.SelectedItem as ComboBoxItem)?.Tag as string == "1";
+        settings.EndlessMatch = (EndlessBox.SelectedItem as ComboBoxItem)?.Tag as string == "1";
+        settings.Keepers = int.Parse((KeeperBox.SelectedItem as ComboBoxItem)?.Tag as string ?? "0");
+        settings.FpsCounter = int.Parse((FpsBox.SelectedItem as ComboBoxItem)?.Tag as string ?? "-1");
+        settings.Weather = int.Parse((WeatherBox.SelectedItem as ComboBoxItem)?.Tag as string ?? "0");
         settings.BigHead = int.Parse((HeadBox.SelectedItem as ComboBoxItem)?.Tag as string ?? "0");
         settings.PostColor = (PostBox.SelectedItem as ComboBoxItem)?.Tag as string ?? "";
         settings.CameraHeight = int.Parse((CamHeightBox.SelectedItem as ComboBoxItem)?.Tag as string ?? "0");
@@ -98,6 +118,7 @@ public partial class MainWindow : Window
         settings.FrameRate = int.Parse((FrameRateBox.SelectedItem as ComboBoxItem)?.Tag as string ?? "60");
         settings.Beginner = int.Parse((BeginnerBox.SelectedItem as ComboBoxItem)?.Tag as string ?? "0");
         settings.BallColor = (BallColorBox.SelectedItem as ComboBoxItem)?.Tag as int? ?? 0;
+        settings.RefereeColor = (RefereeBox.SelectedItem as ComboBoxItem)?.Tag as int? ?? 0;
         settings.BallSize = int.Parse((BallSizeBox.SelectedItem as ComboBoxItem)?.Tag as string ?? "0");
         settings.BallBounce = int.Parse((BallBounceBox.SelectedItem as ComboBoxItem)?.Tag as string ?? "0");
         settings.Gravity = int.Parse((GravityBox.SelectedItem as ComboBoxItem)?.Tag as string ?? "0");
@@ -396,6 +417,102 @@ public partial class MainWindow : Window
             SelectByTag(ScoreLogoBox, 0);
     }
 
+    void OnChannelLogoChosen(object sender, SelectionChangedEventArgs e)
+    {
+        if (!loaded)
+            return;
+        if ((ChannelLogoBox.SelectedItem as ComboBoxItem)?.Tag as string != "1")
+        {
+            settings.ChannelLogo = "";
+            return;
+        }
+        var dialog = new Microsoft.Win32.OpenFileDialog
+        {
+            Title = "Choose your channel logo (a PNG with a see-through background looks best)",
+            Filter = "Pictures|*.png;*.jpg;*.jpeg;*.bmp;*.gif|All files|*.*",
+        };
+        if (dialog.ShowDialog(this) == true)
+            settings.ChannelLogo = dialog.FileName;
+        else if (settings.ChannelLogo.Length == 0)
+            SelectByTag(ChannelLogoBox, 0);
+    }
+
+    /// <summary>
+    /// Writes the channel logo for Fifa_ChannelLogo.fx: the picture fitted into
+    /// 256 x 256 (aspect kept, see-through around it), and tells the effect the
+    /// picture's width / height. False when there is none.
+    /// </summary>
+    static bool WriteChannelLogo(string exe, string picture)
+    {
+        string textures = Path.Combine(Path.GetDirectoryName(exe)!, "reshade-shaders", "Textures");
+        string target = Path.Combine(textures, "FIFA08_ChannelLogo.png");
+        if (picture.Length == 0 || !File.Exists(picture) || !Directory.Exists(Path.GetDirectoryName(textures)!))
+            return false;
+        Directory.CreateDirectory(textures);
+        var source = new BitmapImage();
+        source.BeginInit();
+        source.CacheOption = BitmapCacheOption.OnLoad;
+        source.UriSource = new Uri(picture);
+        source.EndInit();
+        const int size = 256;
+        double scale = Math.Min(size / (double)source.PixelWidth, size / (double)source.PixelHeight);
+        double w = source.PixelWidth * scale, h = source.PixelHeight * scale;
+        var visual = new DrawingVisual();
+        using (var dc = visual.RenderOpen())
+            dc.DrawImage(source, new Rect((size - w) / 2, (size - h) / 2, w, h));
+        var bitmap = new RenderTargetBitmap(size, size, 96, 96, PixelFormats.Pbgra32);
+        bitmap.Render(visual);
+        var encoder = new PngBitmapEncoder();
+        encoder.Frames.Add(BitmapFrame.Create(bitmap));
+        using (var file = File.Create(target))
+            encoder.Save(file);
+        SetReShadeValue(exe, "Fifa_ChannelLogo.fx", "LogoShape",
+                        (source.PixelWidth / (double)source.PixelHeight).ToString("0.0000", System.Globalization.CultureInfo.InvariantCulture));
+        return true;
+    }
+
+    /// <summary>The game's ReShade preset file (from ReShade.ini), or null without ReShade.</summary>
+    static string? ReShadePreset(string exe)
+    {
+        string dir = Path.GetDirectoryName(exe)!;
+        string ini = Path.Combine(dir, "ReShade.ini");
+        if (!File.Exists(ini))
+            return null;
+        string preset = "ReShadePreset.ini";
+        foreach (string line in File.ReadAllLines(ini))
+            if (line.StartsWith("PresetPath=", StringComparison.OrdinalIgnoreCase) && line.Length > 11)
+                preset = line[11..];
+        return Path.GetFullPath(Path.Combine(dir, preset));
+    }
+
+    /// <summary>Sets one effect setting ([file] key=value) in the ReShade preset.</summary>
+    static void SetReShadeValue(string exe, string effectFile, string key, string value)
+    {
+        string? path = ReShadePreset(exe);
+        if (path == null)
+            return;
+        var lines = File.Exists(path) ? File.ReadAllLines(path).ToList() : new List<string>();
+        int section = lines.FindIndex(l => l.Trim() == $"[{effectFile}]");
+        if (section < 0)
+        {
+            lines.Add("");
+            lines.Add($"[{effectFile}]");
+            lines.Add($"{key}={value}");
+        }
+        else
+        {
+            int end = lines.FindIndex(section + 1, l => l.StartsWith("["));
+            if (end < 0)
+                end = lines.Count;
+            int at = lines.FindIndex(section + 1, end - section - 1, l => l.StartsWith(key + "="));
+            if (at >= 0)
+                lines[at] = $"{key}={value}";
+            else
+                lines.Insert(section + 1, $"{key}={value}");
+        }
+        File.WriteAllLines(path, lines);
+    }
+
     void OnMusicChosen(object sender, SelectionChangedEventArgs e)
     {
         if (!loaded)
@@ -437,6 +554,38 @@ public partial class MainWindow : Window
             if (!File.Exists(path) || !File.ReadAllBytes(path).AsSpan().SequenceEqual(bytes))
                 File.WriteAllBytes(path, bytes);
         }
+    }
+
+    /// <summary>
+    /// Turns our ReShade effects on or off in the game's ReShade preset (its
+    /// "Techniques=" line), so the launcher's choices work without the ReShade menu.
+    /// Other effects the player turned on stay as they are.
+    /// </summary>
+    static void SetReShadeEffects(string exe, Dictionary<string, bool> effects)
+    {
+        string? path = ReShadePreset(exe);
+        if (path == null)
+            return;
+        var lines = File.Exists(path) ? File.ReadAllLines(path).ToList() : new List<string>();
+        int at = lines.FindIndex(l => l.StartsWith("Techniques=", StringComparison.OrdinalIgnoreCase));
+        var techniques = at >= 0
+            ? lines[at][11..].Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).ToList()
+            : new List<string>();
+        var before = string.Join(",", techniques);
+        foreach (var (name, on) in effects)
+        {
+            techniques.RemoveAll(t => t.Split('@')[0] == name);
+            if (on)
+                techniques.Add($"{name}@{name}.fx");
+        }
+        string joined = string.Join(",", techniques);
+        if (joined == before && at >= 0)
+            return;
+        if (at >= 0)
+            lines[at] = "Techniques=" + joined;
+        else
+            lines.Insert(0, "Techniques=" + joined);
+        File.WriteAllLines(path, lines);
     }
 
     void OnRelax(object sender, RoutedEventArgs e) => new RelaxWindow { Owner = this }.Show();
@@ -565,6 +714,17 @@ public partial class MainWindow : Window
         try
         {
             InstallReShadeEffects(exe);
+            SetReShadeEffects(exe, new()
+            {
+                ["Fifa_GoalSnow"] = settings.GoalParty && settings.GoalPartyStyle is 1 or 3,
+                ["Fifa_Fireworks"] = settings.GoalParty && settings.GoalPartyStyle is 2 or 3,
+                ["Fifa_Disco"] = settings.Disco,
+                ["Fifa_Weather"] = settings.Weather is >= 1 and <= 4,
+                ["Fifa_Snow"] = settings.Weather == 5,
+                ["Fifa_ChannelLogo"] = WriteChannelLogo(exe, settings.ChannelLogo),
+            });
+            if (settings.Weather is >= 1 and <= 4)
+                SetReShadeValue(exe, "Fifa_Weather.fx", "Kind", (settings.Weather - 1).ToString());
         }
         catch (Exception)
         {
@@ -621,6 +781,21 @@ public partial class MainWindow : Window
             finally
             {
                 Cursor = null;
+            }
+        }
+        if (settings.RefereeColor != settings.RefereeColorWritten)
+        {
+            try
+            {
+                StatusText.Text = "Painting the referee kits...";
+                RefereeKit.WriteMod(data, settings.RefereeColor);
+                settings.RefereeColorWritten = settings.RefereeColor;
+                settings.Save();
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show(this, ex.Message, "Could not change the referee kit", MessageBoxButton.OK,
+                                MessageBoxImage.Warning);
             }
         }
         if (settings.PitchTheme != settings.PitchThemeWritten)

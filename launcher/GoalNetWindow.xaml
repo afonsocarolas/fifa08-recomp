@@ -34,11 +34,22 @@
         <TextBlock Text="NET SOFTNESS" FontWeight="Bold" Foreground="{StaticResource Accent}" Margin="0,16,0,0"/>
         <TextBlock Style="{StaticResource Hint}" Margin="0,4,0,8" TextWrapping="Wrap"
                    Text="How much the net bulges and swings when the ball goes in."/>
-        <ComboBox x:Name="SoftnessBox" SelectionChanged="OnSoftnessChosen"/>
+        <ComboBox x:Name="SoftnessBox" SelectionChanged="OnSoftnessChosen" MaxDropDownHeight="420">
+          <ComboBox.GroupStyle>
+            <GroupStyle>
+              <GroupStyle.HeaderTemplate>
+                <DataTemplate>
+                  <TextBlock Text="{Binding Name}" FontWeight="Bold" Foreground="{StaticResource Accent}"
+                             Margin="4,8,0,2"/>
+                </DataTemplate>
+              </GroupStyle.HeaderTemplate>
+            </GroupStyle>
+          </ComboBox.GroupStyle>
+        </ComboBox>
         <StackPanel x:Name="CustomSoftnessPanel" Margin="0,8,0,0" Visibility="Collapsed">
           <TextBox x:Name="CustomSoftnessBox" Width="60" HorizontalAlignment="Left"/>
           <TextBlock Style="{StaticResource Hint}" Margin="0,4,0,0" TextWrapping="Wrap"
-                     Text="0.98 = softest, 3 = original, 20 = stiffest. Decimals are fine (1.5)."/>
+                     Text="1 = softest, 3 = original, 20 = stiffest. Decimals are fine (1.5)."/>
         </StackPanel>
         <TextBlock Text="NET TEXTURE" FontWeight="Bold" Foreground="{StaticResource Accent}" Margin="0,16,0,0"/>
         <TextBlock Style="{StaticResource Hint}" Margin="0,4,0,8" TextWrapping="Wrap"
@@ -51,6 +62,11 @@
           <Image x:Name="TexturePreview" Stretch="Fill" RenderOptions.BitmapScalingMode="NearestNeighbor"/>
         </Border>
         <TextBlock x:Name="TextureNote" Style="{StaticResource Hint}" Margin="0,8,0,0" TextWrapping="Wrap"/>
+        <TextBlock Text="NET MESH" FontWeight="Bold" Foreground="{StaticResource Accent}" Margin="0,16,0,0"/>
+        <TextBlock Style="{StaticResource Hint}" Margin="0,4,0,8" TextWrapping="Wrap"
+                   Text="The shape of the holes. PES 6's hexagon net is made from your own PES 6 (Xbox 360) disc image; nothing from PES is included."/>
+        <TextBlock x:Name="MeshStatus" Style="{StaticResource Hint}" Margin="0,0,0,6" TextWrapping="Wrap"/>
+        <Button x:Name="PesNetButton" Content="PES 6 hexagon net..." Padding="10,4" Click="OnPesNet" Cursor="Hand"/>
       </StackPanel>
       </ScrollViewer>
     </Grid>

@@ -231,11 +231,21 @@ extern "C" REX_FUNC(sub_8275C0F0) {
 // makes him wander the pitch and is left alone. Setting the first one for
 // part of each second makes him late: 0.7 s for Beginner, 0.9 s for Very
 // easy (0.6 s still saved everything; 1 s freezes him).
+//
+// Training mode+ (--no_goalkeeper): 1 sets the first key for both teams
+// (bits 1 and 2), so the keepers freeze and never dive; 2 sets the second, so
+// they wander out after the ball like field players and leave the goal open.
+REXCVAR_DEFINE_INT32(no_goalkeeper, 0, "Game", "Training keepers: 0 normal, 1 frozen (no saves), 2 wandering (open goal)");
+
 extern "C" REX_FUNC(__imp__sub_822877A8);
 extern "C" REX_FUNC(sub_822877A8) {
   using namespace fifa08::difficulty;
   uint32_t key = ctx.r4.u32;
   __imp__sub_822877A8(ctx, base);
+  if (int gk = REXCVAR_GET(no_goalkeeper); (gk == 1 && key == 0x820C1A54) || (gk == 2 && key == 0x820C1BB0)) {
+    ctx.r3.u64 = ctx.r3.u32 | 3u;
+    return;
+  }
   double steps = Steps();
   int cpu = CpuSide();
   if (key != 0x820C1A54 || steps <= 0 || !amateur || cpu < 0)

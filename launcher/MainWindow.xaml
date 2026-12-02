@@ -106,6 +106,21 @@
                 <ComboBoxItem Content="16x (best)" Tag="5"/>
               </ComboBox>
             </Grid>
+            <Grid Margin="0,8,0,0">
+              <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="110"/>
+                <ColumnDefinition/>
+              </Grid.ColumnDefinitions>
+              <TextBlock Text="FPS counter" VerticalAlignment="Center"/>
+              <ComboBox x:Name="FpsBox" Grid.Column="1" HorizontalAlignment="Left" MinWidth="140"
+                        ToolTip="Frames per second, frame time, graphics API and window size. F9 hides or shows it in the game.">
+                <ComboBoxItem Content="Off" Tag="-1"/>
+                <ComboBoxItem Content="Top left" Tag="0"/>
+                <ComboBoxItem Content="Top right" Tag="1"/>
+                <ComboBoxItem Content="Bottom left" Tag="2"/>
+                <ComboBoxItem Content="Bottom right" Tag="3"/>
+              </ComboBox>
+            </Grid>
             <TextBlock Style="{StaticResource Hint}" Margin="0,6,0,0"
                        Text="Presets also pick the resolution. Smooth edges removes jagged lines; sharp textures keep the pitch crisp far away."/>
           </StackPanel>
@@ -247,6 +262,31 @@
                 <ColumnDefinition Width="80"/>
                 <ColumnDefinition/>
               </Grid.ColumnDefinitions>
+              <TextBlock Text="Endless" VerticalAlignment="Center"/>
+              <ComboBox x:Name="EndlessBox" Grid.Column="1" HorizontalAlignment="Left" MinWidth="140"
+                        ToolTip="Training mode+: the clock runs on but the half never ends, so you can keep playing.">
+                <ComboBoxItem Content="Off (normal match)" Tag="0"/>
+                <ComboBoxItem Content="Endless match" Tag="1"/>
+              </ComboBox>
+            </Grid>
+            <Grid Margin="0,8,0,0">
+              <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="80"/>
+                <ColumnDefinition/>
+              </Grid.ColumnDefinitions>
+              <TextBlock Text="Keepers" VerticalAlignment="Center"/>
+              <ComboBox x:Name="KeeperBox" Grid.Column="1" HorizontalAlignment="Left" MinWidth="140"
+                        ToolTip="Training mode+: frozen keepers never dive; wandering keepers run after the ball and leave the goal open.">
+                <ComboBoxItem Content="Normal" Tag="0"/>
+                <ComboBoxItem Content="Frozen (no saves)" Tag="1"/>
+                <ComboBoxItem Content="Wandering (open goal)" Tag="2"/>
+              </ComboBox>
+            </Grid>
+            <Grid Margin="0,8,0,0">
+              <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="80"/>
+                <ColumnDefinition/>
+              </Grid.ColumnDefinitions>
               <TextBlock Text="Crowd" VerticalAlignment="Center"/>
               <ComboBox x:Name="CrowdBox" Grid.Column="1" HorizontalAlignment="Left" MinWidth="140"
                         SelectionChanged="OnCrowdChosen">
@@ -338,9 +378,51 @@
               </Grid.ColumnDefinitions>
               <TextBlock Text="Goal party" VerticalAlignment="Center"/>
               <ComboBox x:Name="GoalPartyBox" Grid.Column="1" HorizontalAlignment="Left" MinWidth="140"
-                        ToolTip="Snow and confetti after every goal. Needs ReShade: turn on &quot;FIFA Goal Snow Party&quot; in its menu once.">
+                        ToolTip="A party after every goal. Needs ReShade installed next to the game.">
                 <ComboBoxItem Content="Off" Tag="0"/>
-                <ComboBoxItem Content="Snow party (ReShade)" Tag="1"/>
+                <ComboBoxItem Content="Snow party" Tag="1"/>
+                <ComboBoxItem Content="Fireworks" Tag="2"/>
+                <ComboBoxItem Content="Snow + fireworks" Tag="3"/>
+              </ComboBox>
+            </Grid>
+            <Grid Margin="0,8,0,0">
+              <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="110"/>
+                <ColumnDefinition/>
+              </Grid.ColumnDefinitions>
+              <TextBlock Text="Channel logo" VerticalAlignment="Center"/>
+              <ComboBox x:Name="ChannelLogoBox" Grid.Column="1" HorizontalAlignment="Left" MinWidth="140"
+                        ToolTip="Your own TV channel logo in a corner of the screen. Needs ReShade installed next to the game.">
+                <ComboBoxItem Content="Off" Tag="0"/>
+                <ComboBoxItem Content="My picture..." Tag="1"/>
+              </ComboBox>
+            </Grid>
+            <Grid Margin="0,8,0,0">
+              <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="110"/>
+                <ColumnDefinition/>
+              </Grid.ColumnDefinitions>
+              <TextBlock Text="Weather" VerticalAlignment="Center"/>
+              <ComboBox x:Name="WeatherBox" Grid.Column="1" HorizontalAlignment="Left" MinWidth="140"
+                        ToolTip="Weather over the match. Needs ReShade installed next to the game.">
+                <ComboBoxItem Content="Clear (original)" Tag="0"/>
+                <ComboBoxItem Content="Rain" Tag="1"/>
+                <ComboBoxItem Content="Thunderstorm" Tag="2"/>
+                <ComboBoxItem Content="Fog" Tag="3"/>
+                <ComboBoxItem Content="Cloudy" Tag="4"/>
+                <ComboBoxItem Content="Snow" Tag="5"/>
+              </ComboBox>
+            </Grid>
+            <Grid Margin="0,8,0,0">
+              <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="110"/>
+                <ColumnDefinition/>
+              </Grid.ColumnDefinitions>
+              <TextBlock Text="Disco stadium" VerticalAlignment="Center"/>
+              <ComboBox x:Name="DiscoBox" Grid.Column="1" HorizontalAlignment="Left" MinWidth="140"
+                        ToolTip="Coloured spotlights and a beat over the match. Needs ReShade installed next to the game.">
+                <ComboBoxItem Content="Off" Tag="0"/>
+                <ComboBoxItem Content="On" Tag="1"/>
               </ComboBox>
             </Grid>
             <Grid Margin="0,8,0,0">
@@ -375,6 +457,15 @@
                 <ComboBoxItem Content="Gold" Tag="E0B040"/>
                 <ComboBoxItem Content="Black" Tag="303030"/>
               </ComboBox>
+            </Grid>
+            <Grid Margin="0,8,0,0">
+              <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="110"/>
+                <ColumnDefinition/>
+              </Grid.ColumnDefinitions>
+              <TextBlock Text="Referee kit" VerticalAlignment="Center"/>
+              <ComboBox x:Name="RefereeBox" Grid.Column="1" HorizontalAlignment="Left" MinWidth="140"
+                        ToolTip="The referee's shirt and shorts colour. White and black details stay."/>
             </Grid>
             <Grid Margin="0,8,0,0">
               <Grid.ColumnDefinitions>

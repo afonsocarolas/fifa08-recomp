@@ -39,6 +39,8 @@ REXCVAR_DEFINE_INT32(goalnet_roof, 0, "Game", "Goal net roof depth in cm, at mos
 REXCVAR_DEFINE_INT32(goalnet_pole_height, 0, "Game", "Net support poles: height above the crossbar in cm (0 = original 91)");
 REXCVAR_DEFINE_DOUBLE(goalnet_iterations, 0, "Game", "Goal net stiffness: shape passes per step, 1 = very soft, 3 = original, 20 = stiffest (0 = original)");
 REXCVAR_DEFINE_INT32(goalnet_lift, 0, "Game", "Box net: how far the top-back of the net is raised above (or, negative, lowered below) the crossbar, in cm (0 = original flat roof)");
+REXCVAR_DEFINE_DOUBLE(goalnet_tightness, 0, "Game", "Goal net tightness: 1.01 = original, lower = looser and baggier (0.9..1.1, 0 = original)");
+REXCVAR_DEFINE_INT32(goalnet_bounce, 0, "Game", "Goal net bounce in percent (how much the ball bounces back out; 0 = original)");
 REXCVAR_DEFINE_INT32(goalnet_pole_back, 0, "Game", "Net support poles: distance behind the net bottom in cm (0 = original 61)");
 
 namespace fifa08::goalnet {
@@ -180,7 +182,7 @@ extern "C" REX_FUNC(sub_82825F60) {
 // Between whole numbers (1.5), the net's contact step (slot 4, sub_82820A40)
 // gets the higher count on that share of the calls (1, 2, 1, 2...). Below 1
 // some calls get 0 passes; much below 1 (0.7) the net stretches a little more
-// on every hit and ends up torn apart, so the launcher stops at 0.98.
+// on every hit and ends up torn apart, so the launcher stops at 1.
 namespace fifa08::goalnet {
 inline void SetPasses(uint8_t* base, uint32_t net, uint32_t v) {
   uint8_t* p = base + net + 32;
@@ -198,6 +200,20 @@ extern "C" REX_FUNC(sub_8281E190) {
     SetPasses(base, ctx.r3.u32, uint32_t(std::max(1.0, std::floor(passes))));
     REXLOG_INFO("goalnet: {} shape passes", passes);
   }
+  // The same copy puts the net's tightness (1.01, four times) at +48 and its
+  // material (bounciness 0.05 first, four times) at +240.
+  uint8_t* net = base + ctx.r3.u32;
+  auto put4 = [](uint8_t* p, float v) {
+    uint32_t u;
+    std::memcpy(&u, &v, 4);
+    for (int i = 0; i < 4; i++) {
+      p[i * 4] = uint8_t(u >> 24); p[i * 4 + 1] = uint8_t(u >> 16); p[i * 4 + 2] = uint8_t(u >> 8); p[i * 4 + 3] = uint8_t(u);
+    }
+  };
+  if (double tight = REXCVAR_GET(goalnet_tightness); tight > 0)
+    put4(net + 48, float(std::clamp(tight, 0.9, 1.1)));
+  if (int bounce = REXCVAR_GET(goalnet_bounce); bounce > 0)
+    put4(net + 240, 0.05f * std::clamp(bounce, 0, 400) / 100.0f);
 }
 
 extern "C" REX_FUNC(__imp__sub_82820A40);

@@ -128,12 +128,114 @@ public partial class GoalNetWindow : Window
     string savedTexture;
     readonly List<(TextBox box, Limit limit, Func<int> get, Action<int> set)> fields;
 
-    // Softness: how many times per step the game pulls the net back into shape (3 = original).
-    static readonly (string name, double passes)[] Softness =
+    // Softness: how many times per step the game pulls the net back into shape
+    // (passes, 3 = original), how tight the net is (tightness, 1.01 = original,
+    // lower = baggier) and how much the ball bounces back out (bounce, percent
+    // of the original). 0 = the game's own value. The game styles are guesses at
+    // each feel with these three knobs, not copies of those games. Each group
+    // is shown under a header in the list, in this order.
+    internal static readonly (string group, string name, double passes, double tight, int bounce)[] Softness =
     {
-        ("Very soft", 1), ("Soft", 2), ("Original", 3), ("Stiff", 6),
+        ("Basic", "Very soft", 1, 0, 0),
+        ("Basic", "Soft", 2, 0, 0),
+        ("Basic", "Original", 3, 0, 0),
+        ("Basic", "Stiff", 6, 0, 0),
+        ("FIFA & EA SPORTS FC", "FIFA 2002 (rigid)", 12, 1.05, 80),
+        ("FIFA & EA SPORTS FC", "FIFA 2003 (stiff)", 10, 1.04, 90),
+        ("FIFA & EA SPORTS FC", "FIFA 2004 (firm, shallow stretch)", 8, 1.03, 75),
+        ("FIFA & EA SPORTS FC", "FIFA 2005 (firm, short rebound)", 6, 1.02, 60),
+        ("FIFA & EA SPORTS FC", "FIFA 06 (firm, shallow)", 7, 1.03, 70),
+        ("FIFA & EA SPORTS FC", "FIFA 07 (moderate, quick recovery)", 3, 1.01, 90),
+        ("FIFA & EA SPORTS FC", "FIFA 09 (deep stretch, gentle ripple)", 2, 0.95, 70),
+        ("FIFA & EA SPORTS FC", "FIFA 10 (soft, quick rebound)", 2, 1.01, 140),
+        ("FIFA & EA SPORTS FC", "FIFA 11 (balanced)", 3, 1.0, 100),
+        ("FIFA & EA SPORTS FC", "FIFA 12 (soft, responsive)", 2, 1.0, 110),
+        ("FIFA & EA SPORTS FC", "FIFA 13 (flexible, balanced ripple)", 2.5, 1.0, 105),
+        ("FIFA & EA SPORTS FC", "FIFA 14 style (firm, quick ripple)", 5, 1.02, 100),
+        ("FIFA & EA SPORTS FC", "FIFA 15 (deep stretch, fast settling)", 4, 0.95, 50),
+        ("FIFA & EA SPORTS FC", "FIFA 16 (smooth ripple)", 2.5, 0.97, 90),
+        ("FIFA & EA SPORTS FC", "FIFA 17 (weighted, controlled)", 3, 0.96, 40),
+        ("FIFA & EA SPORTS FC", "FIFA 18 (smooth, controlled swing)", 3, 0.99, 80),
+        ("FIFA & EA SPORTS FC", "FIFA 19 (firm, local ripple)", 5, 1.03, 90),
+        ("FIFA & EA SPORTS FC", "FIFA 20 (weighted, elastic)", 2.5, 0.97, 140),
+        ("FIFA & EA SPORTS FC", "FIFA 21 (soft impact, slow recovery)", 2, 0.97, 30),
+        ("FIFA & EA SPORTS FC", "FIFA 22 (elastic, realistic)", 2.5, 0.99, 130),
+        ("FIFA & EA SPORTS FC", "FIFA 22 Legacy (light, quick rebound)", 2, 1.02, 130),
+        ("FIFA & EA SPORTS FC", "FIFA 23 style (stretch, fast recovery)", 4, 1.0, 80),
+        ("FIFA & EA SPORTS FC", "EA SPORTS FC 24 (controlled, settles slowly)", 3.5, 1.0, 60),
+        ("FIFA & EA SPORTS FC", "FIFA Street 2 (tight, fast vibration)", 8, 1.06, 140),
+        ("PES, ISS & eFootball", "ISS 64 (simple, big moves)", 1, 0.95, 200),
+        ("PES, ISS & eFootball", "PES 1 (stiff, little movement)", 10, 1.04, 85),
+        ("PES, ISS & eFootball", "PES 2 (firm, short rebound)", 6, 1.02, 65),
+        ("PES, ISS & eFootball", "PES 3 (loose, gentle stretch)", 1.5, 0.95, 60),
+        ("PES, ISS & eFootball", "PES 4 (loose, big stretch)", 1, 0.93, 60),
+        ("PES, ISS & eFootball", "PES 5 (loose, deep stretch)", 1.5, 0.93, 40),
+        ("PES, ISS & eFootball", "PES 6 style (loose, deep)", 2, 0.93, 30),
+        ("PES, ISS & eFootball", "PES 2008 (soft, big rebound)", 2, 0.96, 200),
+        ("PES, ISS & eFootball", "PES 2009 (deep, slow rebound)", 1.5, 0.94, 70),
+        ("PES, ISS & eFootball", "PES 2010 (heavy, slow recovery)", 2, 0.95, 15),
+        ("PES, ISS & eFootball", "PES 2011 (deep, flowing)", 1.5, 0.94, 90),
+        ("PES, ISS & eFootball", "PES 2012 (soft, quick recovery)", 2, 1.01, 120),
+        ("PES, ISS & eFootball", "PES 2013 style (deep, gentle rebound)", 2, 0.94, 60),
+        ("PES, ISS & eFootball", "PES 2014 (heavy, fluid)", 2, 0.95, 25),
+        ("PES, ISS & eFootball", "PES 2015 (smooth, deep ripple)", 2, 0.95, 85),
+        ("PES, ISS & eFootball", "PES 2016 (fluid, wide ripple)", 1.5, 1.01, 110),
+        ("PES, ISS & eFootball", "PES 2017 (responsive, gentle ripple)", 3, 1.0, 70),
+        ("PES, ISS & eFootball", "PES 2018 (deep, smooth recovery)", 2, 0.94, 80),
+        ("PES, ISS & eFootball", "PES 2019 (elastic, controlled rebound)", 2.5, 0.99, 110),
+        ("PES, ISS & eFootball", "PES 2020 (weighted, realistic)", 3, 0.97, 60),
+        ("PES, ISS & eFootball", "PES 2021 style (smooth, weighted)", 3, 0.97, 50),
+        ("PES, ISS & eFootball", "eFootball (flexible, weighted)", 2.5, 0.96, 50),
+        ("Real football", "Classic 1990s (loose, big moves)", 1, 0.94, 150),
+        ("Real football", "Ultra stiff (hardly moves)", 20, 1.05, 100),
+        ("Real football", "Heavy net (slow, settles late)", 2, 0.96, 10),
+        ("Real football", "Premier League style (tight box)", 6, 1.03, 70),
+        ("Real football", "World Cup 2006 style (broad ripple)", 2.5, 1.0, 100),
+        ("Real football", "Loose bottom (baggy, approximate)", 1.5, 0.95, 40),
+        ("Real football", "Shock absorber (no rebound)", 3, 0.97, 5),
+        ("Real football", "Stadium professional (tight top, approximate)", 4, 0.97, 60),
+        ("Real football", "Old Wembley (deep, loose)", 1.5, 0.93, 50),
+        ("Real football", "Indoor football (short stretch, fast recovery)", 6, 1.02, 120),
+        ("Real football", "Thick nylon (heavy, no rebound)", 3, 0.96, 10),
+        ("Real football", "Thin nylon (light, fast flutter)", 1, 1.03, 130),
+        ("Real football", "Corner ripple (approximate)", 1.5, 1.02, 100),
+        ("Real football", "Progressive stretch (harder shots stretch more)", 2, 0.97, 70),
+        ("Fun", "Elastic (stretches, springs back)", 2, 1.0, 300),
+        ("Fun", "Wave (ripples across)", 1.5, 1.03, 120),
+        ("Fun", "Jelly (very wobbly)", 1, 0.91, 250),
+        ("Fun", "Pocket net (wraps the ball)", 1, 0.92, 5),
+        ("Fun", "Trampoline (strong spring back)", 4, 1.04, 400),
+        ("Fun", "Ocean wave (many ripples)", 1.5, 1.04, 150),
+        ("Fun", "Slow motion (slow, approximate)", 1, 0.96, 20),
+        ("Fun", "Rubber band (stretch and snap)", 2, 0.92, 350),
+        ("Fun", "Earthquake (shaky, approximate)", 1, 1.06, 200),
+        ("Fun", "Infinite wobble (keeps swinging)", 1, 1.0, 300),
+        ("Fun", "Silk (smooth, light)", 1, 0.97, 60),
+        ("Fun", "Spider web (stretches around the ball, approximate)", 2, 1.04, 20),
+        ("Fun", "Curtain (swings back like fabric)", 1, 0.94, 10),
+        ("Fun", "Double bounce (springs back twice)", 2, 1.02, 250),
+        ("Fun", "Butterfly (flutters, approximate)", 1.5, 1.02, 180),
+        ("Experimental", "Water drop (ripples, approximate)", 1, 1.05, 140),
+        ("Experimental", "Tornado (twisting, approximate)", 1, 0.95, 320),
+        ("Experimental", "Accordion (folds and springs)", 1.5, 0.92, 280),
+        ("Experimental", "Zero gravity (floats slowly)", 1, 0.97, 15),
+        ("Experimental", "Balloon (puffs out, then shrinks)", 1, 0.9, 80),
+        ("Experimental", "Magnetic net (holds the ball)", 2, 0.94, 1),
+        ("Experimental", "Delayed reaction (approximate)", 1.5, 0.96, 90),
+        ("Experimental", "Random (a different style every match)", 3, 0, -1),
     };
-    const double OriginalPasses = 3, MinPasses = 0.98, MaxPasses = 20;
+    public sealed record SoftnessChoice(string Group, string Name);
+    /// <summary>"Random": bounce -1 means pick a style at every Play.</summary>
+    internal const int RandomBounce = -1;
+
+    /// <summary>A random style (passes, tightness, bounce) from the game, real and fun groups.</summary>
+    internal static (double passes, double tight, int bounce) RandomStyle()
+    {
+        var pool = Array.FindAll(Softness, s => s.group != "Basic" && s.bounce != RandomBounce);
+        var pick = pool[Random.Shared.Next(pool.Length)];
+        return (pick.passes, pick.tight, pick.bounce);
+    }
+    const double OriginalPasses = 3, MinPasses = 1, MaxPasses = 20;
     int CustomSoftness => Softness.Length;  // the last combo box entry, "Custom"
 
     /// <summary>The chosen passes, or 0 if the custom number is not valid.</summary>
@@ -150,11 +252,20 @@ public partial class GoalNetWindow : Window
         }
     }
 
-    void ShowSoftness(double passes)
+    (double tight, int bounce) SelectedStyle
+    {
+        get
+        {
+            int i = SoftnessBox.SelectedIndex;
+            return i >= 0 && i < Softness.Length ? (Softness[i].tight, Softness[i].bounce) : (0, 0);
+        }
+    }
+
+    void ShowSoftness(double passes, double tight, int bounce)
     {
         if (passes <= 0)
             passes = OriginalPasses;
-        int i = Array.FindIndex(Softness, s => s.passes == passes);
+        int i = Array.FindIndex(Softness, s => s.passes == passes && s.tight == tight && s.bounce == bounce);
         CustomSoftnessBox.Text = passes.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture);
         SoftnessBox.SelectedIndex = i >= 0 ? i : CustomSoftness;
     }
@@ -200,18 +311,66 @@ public partial class GoalNetWindow : Window
         choices.Add("My picture");
         choices.AddRange(Array.ConvertAll(NetColors, c => c.name));
         TextureBox.ItemsSource = choices;
-        var softnessChoices = new List<string>(Array.ConvertAll(Softness, s => s.name)) { "Custom" };
-        SoftnessBox.ItemsSource = softnessChoices;
-        ShowSoftness(settings.NetSoftness);
+        // One list with a header per group (the order above), "Custom" last.
+        var softnessChoices = new List<SoftnessChoice>(Array.ConvertAll(Softness, s => new SoftnessChoice(s.group, s.name)))
+        {
+            new("Your own", "Custom"),
+        };
+        var view = new System.Windows.Data.ListCollectionView(softnessChoices);
+        view.GroupDescriptions.Add(new System.Windows.Data.PropertyGroupDescription(nameof(SoftnessChoice.Group)));
+        SoftnessBox.ItemsSource = view;
+        SoftnessBox.DisplayMemberPath = nameof(SoftnessChoice.Name);
+        ShowSoftness(settings.NetSoftness, settings.NetTightness, settings.NetBounce);
         savedTexture = settings.NetTexture ?? "";
         ShowTextureChoice(savedTexture);
         StatusText.Text = IsOriginal ? "The original net is used." : "Your saved net is used in every match.";
+        ShowMesh();
+    }
+
+    void ShowMesh()
+    {
+        bool pes = PesNet.IsOn(dataFolder);
+        MeshStatus.Text = pes ? "Now: PES 6 hexagon net." : "Now: FIFA 08's own net.";
+        PesNetButton.Content = pes ? "Back to FIFA 08's net" : "PES 6 hexagon net...";
+    }
+
+    /// <summary>Puts PES 6's hexagon net in (from the player's PES 6 disc image), or takes it out.</summary>
+    void OnPesNet(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            if (PesNet.IsOn(dataFolder))
+            {
+                PesNet.Remove(dataFolder);
+            }
+            else
+            {
+                var dialog = new Microsoft.Win32.OpenFileDialog
+                {
+                    Title = "Open your PES 6 (Xbox 360) disc image",
+                    Filter = "Xbox 360 disc image (*.iso)|*.iso|All files|*.*",
+                };
+                if (dialog.ShowDialog(this) != true)
+                    return;
+                Cursor = System.Windows.Input.Cursors.Wait;
+                PesNet.Build(dialog.FileName, dataFolder);
+            }
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show(this, ex.Message, "PES 6 net", MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
+        finally
+        {
+            Cursor = null;
+        }
+        ShowMesh();
     }
 
     static int Saved(int value, Limit limit) => value > 0 ? value : limit.Original;
 
     bool IsOriginal => fields.TrueForAll(f => f.get() == f.limit.Original) && TextureSetting == "" &&
-                              SelectedPasses == OriginalPasses;
+                              SelectedPasses == OriginalPasses && SelectedStyle == (0, 0);
 
     /// <summary>The texture choice as saved in the settings.</summary>
     string TextureSetting
@@ -392,6 +551,8 @@ public partial class GoalNetWindow : Window
         }
         settings.NetTexture = texture;
         settings.NetSoftness = SelectedPasses == OriginalPasses ? 0 : SelectedPasses;
+        (settings.NetTightness, settings.NetBounce) = SelectedStyle;
+        settings.NetPesStyle = false;  // replaced by tightness and bounce
         bool original = IsOriginal;
         settings.NetWidth = original ? 0 : net.Width;
         settings.NetHeight = original ? 0 : net.Height;
@@ -413,7 +574,7 @@ public partial class GoalNetWindow : Window
             set(limit.Original);
         TextureBox.SelectedIndex = OriginalTexture;
         ShowTexture();
-        ShowSoftness(0);
+        ShowSoftness(0, 0, 0);
         StatusText.Text = "Original net set. Click Save to keep it.";
     }
 }

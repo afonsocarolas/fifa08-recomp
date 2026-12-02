@@ -14,6 +14,7 @@ REXCVAR_DEFINE_STRING(gpu_backend, "", "GPU", "Backend inside the GPU plugin: d3
 #include "crash_trace.h"
 #include "debug_hooks.h"
 #include "difficulty_patch.h"
+#include "fps_overlay.h"
 #include "goalnet_patch.h"
 #include "keyboard_layout.h"
 #include "mod_archive.h"
@@ -53,8 +54,11 @@ class Fifa08App : public rex::ReXApp {
     fifa08::crash_trace::Start();
     fifa08::ball::StartIceWatch();
   }
-  // On-screen gamepad on touch screens (Android only; a no-op elsewhere).
-  void OnCreateDialogs(rex::ui::ImGuiDrawer* drawer) override { fifa08::touch::Start(drawer); }
+  // On-screen gamepad on touch screens (Android only; a no-op elsewhere), FPS counter.
+  void OnCreateDialogs(rex::ui::ImGuiDrawer* drawer) override {
+    fifa08::touch::Start(drawer);
+    fifa08::fps::Start(drawer, REXCVAR_GET(gpu_backend));
+  }
   // std::unique_ptr<rex::ui::ImGuiDialog> CreateAchievementsOverlay() override;
   // std::unique_ptr<rex::ui::AchievementNotificationDialog>
   // CreateAchievementNotificationDialog() override;

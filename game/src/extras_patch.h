@@ -32,6 +32,7 @@
 
 #include "bighead_patch.h"
 #include "camera_patch.h"
+#include "match_patch.h"
 
 #ifdef _WIN32
 #include <windows.h>
