@@ -62,6 +62,16 @@
           <Image x:Name="TexturePreview" Stretch="Fill" RenderOptions.BitmapScalingMode="NearestNeighbor"/>
         </Border>
         <TextBlock x:Name="TextureNote" Style="{StaticResource Hint}" Margin="0,8,0,0" TextWrapping="Wrap"/>
+        <TextBlock Text="NET ANIMATION" FontWeight="Bold" Foreground="{StaticResource Accent}" Margin="0,16,0,0"/>
+        <TextBlock Style="{StaticResource Hint}" Margin="0,4,0,8" TextWrapping="Wrap"
+                   Text="Makes the net move all the time. Rainbow, pulse and disco change the net's colours; scrolling slides the holes along."/>
+        <ComboBox x:Name="AnimBox">
+          <ComboBoxItem Content="Off" Tag="0"/>
+          <ComboBoxItem Content="Scrolling (the holes slide along)" Tag="1"/>
+          <ComboBoxItem Content="Rainbow (colours flow across)" Tag="2"/>
+          <ComboBoxItem Content="Pulse (glows brighter and dimmer)" Tag="3"/>
+          <ComboBoxItem Content="Disco (flashing colours)" Tag="4"/>
+        </ComboBox>
         <TextBlock Text="NET MESH" FontWeight="Bold" Foreground="{StaticResource Accent}" Margin="0,16,0,0"/>
         <TextBlock Style="{StaticResource Hint}" Margin="0,4,0,8" TextWrapping="Wrap"
                    Text="The shape of the holes. PES 6's hexagon net is made from your own PES 6 (Xbox 360) disc image; nothing from PES is included."/>

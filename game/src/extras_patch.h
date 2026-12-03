@@ -16,6 +16,7 @@
 // short F24 key press is sent to the game window, which the ReShade effect
 // "FIFA Goal Snow Party" (Fifa_GoalSnow.fx) watches to start a burst of snow.
 
+#include <algorithm>
 #include <atomic>
 #include <chrono>
 #include <cmath>
@@ -30,6 +31,7 @@
 #include <rex/ppc/context.h>
 #include <rex/ppc/func.h>
 
+#include "ball_patch.h"
 #include "bighead_patch.h"
 #include "camera_patch.h"
 #include "match_patch.h"
@@ -47,6 +49,8 @@
 
 REXCVAR_DEFINE_STRING(menu_music, "", "Game", "Play this song (mp3, wav, m4a, wma...) instead of FIFA's menu music, looped");
 REXCVAR_DEFINE_DOUBLE(menu_music_volume, 0.8, "Game", "Volume of your menu song (1 = as recorded)");
+REXCVAR_DEFINE_INT32(goal_slowmo, 0, "Game", "Slow-motion goals: game speed in percent for a few seconds after a goal (0 = off)");
+REXCVAR_DEFINE_DOUBLE(goal_slowmo_seconds, 4.0, "Game", "Slow-motion goals: how long, in real seconds");
 REXCVAR_DEFINE_BOOL(goal_party, false, "Game", "Goal snow party: tell the ReShade effect Fifa_GoalSnow.fx when a goal is scored");
 
 namespace fifa08::extras {
@@ -222,10 +226,36 @@ inline void CelebrateGoal() {
 
 }  // namespace fifa08::extras
 
+namespace fifa08::extras {
+
+/// Slow-motion goal: the game clock runs at goal_slowmo percent for
+/// goal_slowmo_seconds (real time), then goes back to the match speed
+/// (--game_speed, ball_patch.h). A second goal during it starts it again.
+inline void SlowMotionGoal() {
+  int pct = REXCVAR_GET(goal_slowmo);
+  if (pct <= 0 || pct >= 100)
+    return;
+  static std::atomic<uint32_t> generation{0};
+  uint32_t mine = ++generation;
+  float normal = fifa08::ball::Percent(REXCVAR_GET(game_speed), 25, 200);
+  float slow = std::clamp(pct, 10, 90) / 100.0f * normal;
+  double seconds = std::clamp(REXCVAR_GET(goal_slowmo_seconds), 1.0, 15.0);
+  rex::chrono::Clock::set_guest_time_scalar(slow);
+  REXLOG_INFO("goal: slow motion x{} for {} s", slow, seconds);
+  std::thread([mine, normal, seconds] {
+    std::this_thread::sleep_for(std::chrono::milliseconds(int(seconds * 1000)));
+    if (generation == mine)
+      rex::chrono::Clock::set_guest_time_scalar(normal);
+  }).detach();
+}
+
+}  // namespace fifa08::extras
+
 // Sends Presentation::PresPostGoalOverlay (the overlay after a goal).
 extern "C" REX_FUNC(__imp__sub_82692278);
 extern "C" REX_FUNC(sub_82692278) {
   __imp__sub_82692278(ctx, base);
   if (REXCVAR_GET(goal_party))
     fifa08::extras::CelebrateGoal();
+  fifa08::extras::SlowMotionGoal();
 }

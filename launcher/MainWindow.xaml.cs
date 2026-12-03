@@ -49,6 +49,10 @@ public partial class MainWindow : Window
             BallColorBox.Items.Add(new ComboBoxItem { Content = BallTexture.Colors[i].name, Tag = i });
         SelectByTag(BallColorBox, settings.BallColor);
         BallColorBox.SelectionChanged += OnBallColorChosen;
+        for (int i = 0; i < BallShape.Names.Length; i++)
+            BallShapeBox.Items.Add(new ComboBoxItem { Content = BallShape.Names[i], Tag = i });
+        SelectByTag(BallShapeBox, settings.BallShape);
+        SelectByTag(BallTrailBox, settings.BallTrail is >= 0 and <= 4 ? settings.BallTrail : 0);
         for (int i = 0; i < RefereeKit.Colors.Length; i++)
             RefereeBox.Items.Add(new ComboBoxItem { Content = RefereeKit.Colors[i].name, Tag = i });
         SelectByTag(RefereeBox, settings.RefereeColor);
@@ -65,6 +69,7 @@ public partial class MainWindow : Window
         MusicBox.SelectionChanged += OnMusicChosen;
         SelectByTag(GoalPartyBox, settings.GoalParty ? Math.Clamp(settings.GoalPartyStyle, 1, 3) : 0);
         SelectByTag(DiscoBox, settings.Disco ? 1 : 0);
+        SelectByTag(SlowMoBox, settings.GoalSlowMo is 50 or 30 or 20 ? settings.GoalSlowMo : 0);
         SelectByTag(EndlessBox, settings.EndlessMatch ? 1 : 0);
         SelectByTag(KeeperBox, settings.Keepers is 1 or 2 ? settings.Keepers : 0);
         SelectByTag(FpsBox, settings.FpsCounter is >= 0 and <= 3 ? settings.FpsCounter : -1);
@@ -103,6 +108,7 @@ public partial class MainWindow : Window
         if (party > 0)
             settings.GoalPartyStyle = party;
         settings.Disco = (DiscoBox.SelectedItem as ComboBoxItem)?.Tag as string == "1";
+        settings.GoalSlowMo = int.Parse((SlowMoBox.SelectedItem as ComboBoxItem)?.Tag as string ?? "0");
         settings.EndlessMatch = (EndlessBox.SelectedItem as ComboBoxItem)?.Tag as string == "1";
         settings.Keepers = int.Parse((KeeperBox.SelectedItem as ComboBoxItem)?.Tag as string ?? "0");
         settings.FpsCounter = int.Parse((FpsBox.SelectedItem as ComboBoxItem)?.Tag as string ?? "-1");
@@ -119,6 +125,8 @@ public partial class MainWindow : Window
         settings.Beginner = int.Parse((BeginnerBox.SelectedItem as ComboBoxItem)?.Tag as string ?? "0");
         settings.BallColor = (BallColorBox.SelectedItem as ComboBoxItem)?.Tag as int? ?? 0;
         settings.RefereeColor = (RefereeBox.SelectedItem as ComboBoxItem)?.Tag as int? ?? 0;
+        settings.BallShape = (BallShapeBox.SelectedItem as ComboBoxItem)?.Tag as int? ?? 0;
+        settings.BallTrail = int.Parse((BallTrailBox.SelectedItem as ComboBoxItem)?.Tag as string ?? "0");
         settings.BallSize = int.Parse((BallSizeBox.SelectedItem as ComboBoxItem)?.Tag as string ?? "0");
         settings.BallBounce = int.Parse((BallBounceBox.SelectedItem as ComboBoxItem)?.Tag as string ?? "0");
         settings.Gravity = int.Parse((GravityBox.SelectedItem as ComboBoxItem)?.Tag as string ?? "0");
@@ -781,6 +789,21 @@ public partial class MainWindow : Window
             finally
             {
                 Cursor = null;
+            }
+        }
+        if (settings.BallShape != settings.BallShapeWritten)
+        {
+            try
+            {
+                StatusText.Text = "Shaping the balls...";
+                BallShape.WriteMod(data, settings.BallShape);
+                settings.BallShapeWritten = settings.BallShape;
+                settings.Save();
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show(this, ex.Message, "Could not change the ball shape", MessageBoxButton.OK,
+                                MessageBoxImage.Warning);
             }
         }
         if (settings.RefereeColor != settings.RefereeColorWritten)

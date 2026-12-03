@@ -45,6 +45,7 @@
 #include <rex/ppc/func.h>
 #include <rex/system/kernel_state.h>
 
+#include "net_anim.h"
 #include "posts_patch.h"
 
 REXCVAR_DEFINE_INT32(ball_size, 0, "Game", "Ball size in percent of the original (0 = original)");
@@ -222,6 +223,7 @@ inline void IceScan() {
 
 inline void StartIceWatch() {
   fifa08::posts::Start();  // goal post colour, same kind of memory watch
+  fifa08::netanim::Start();  // animated goal net
   if (!PitchTheme())
     return;
   std::thread([] {

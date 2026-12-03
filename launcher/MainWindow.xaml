@@ -156,6 +156,30 @@
                 <ColumnDefinition Width="80"/>
                 <ColumnDefinition/>
               </Grid.ColumnDefinitions>
+              <TextBlock Text="Trail" VerticalAlignment="Center"/>
+              <ComboBox x:Name="BallTrailBox" Grid.Column="1" HorizontalAlignment="Left" MinWidth="140"
+                        ToolTip="A glowing comet tail behind the ball when it moves fast.">
+                <ComboBoxItem Content="Off" Tag="0"/>
+                <ComboBoxItem Content="Fire" Tag="1"/>
+                <ComboBoxItem Content="Rainbow" Tag="2"/>
+                <ComboBoxItem Content="Ice" Tag="3"/>
+                <ComboBoxItem Content="Gold" Tag="4"/>
+              </ComboBox>
+            </Grid>
+            <Grid Margin="0,8,0,0">
+              <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="80"/>
+                <ColumnDefinition/>
+              </Grid.ColumnDefinitions>
+              <TextBlock Text="Shape" VerticalAlignment="Center"/>
+              <ComboBox x:Name="BallShapeBox" Grid.Column="1" HorizontalAlignment="Left" MinWidth="140"
+                        ToolTip="How the ball looks. It still rolls and bounces like a round ball."/>
+            </Grid>
+            <Grid Margin="0,8,0,0">
+              <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="80"/>
+                <ColumnDefinition/>
+              </Grid.ColumnDefinitions>
               <TextBlock Text="Bounce" VerticalAlignment="Center"/>
               <ComboBox x:Name="BallBounceBox" Grid.Column="1" HorizontalAlignment="Left" MinWidth="140">
                 <ComboBoxItem Content="Flat (50%)" Tag="50"/>
@@ -383,6 +407,20 @@
                 <ComboBoxItem Content="Snow party" Tag="1"/>
                 <ComboBoxItem Content="Fireworks" Tag="2"/>
                 <ComboBoxItem Content="Snow + fireworks" Tag="3"/>
+              </ComboBox>
+            </Grid>
+            <Grid Margin="0,8,0,0">
+              <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="110"/>
+                <ColumnDefinition/>
+              </Grid.ColumnDefinitions>
+              <TextBlock Text="Goal slow-mo" VerticalAlignment="Center"/>
+              <ComboBox x:Name="SlowMoBox" Grid.Column="1" HorizontalAlignment="Left" MinWidth="140"
+                        ToolTip="After every goal the game runs in slow motion for a few seconds, like a movie.">
+                <ComboBoxItem Content="Off" Tag="0"/>
+                <ComboBoxItem Content="Slow (50%)" Tag="50"/>
+                <ComboBoxItem Content="Very slow (30%)" Tag="30"/>
+                <ComboBoxItem Content="Super slow (20%)" Tag="20"/>
               </ComboBox>
             </Grid>
             <Grid Margin="0,8,0,0">

@@ -18,6 +18,7 @@
 #include <cmath>
 #include <cstdint>
 #include <cstring>
+#include <mutex>
 
 #include <rex/cvar.h>
 #include <rex/logging.h>
@@ -67,6 +68,40 @@ inline bool IsMatchCamera(const uint8_t* cam) {
          fwd.y < -0.02f && fwd.y > -0.9f && std::fabs(Len(fwd) - 1.0f) < 0.01f;  // not straight down (map, shadows)
 }
 
+// The last main 3D camera pushed (16:9 perspective), as it is drawn, for
+// overlays that put things on the pitch (ball trail).
+struct Snapshot {
+  V right{}, up{}, fwd{}, pos{};
+  float tx = 0, ty = 0;
+  uint64_t frame = 0;
+};
+inline std::mutex& SnapshotMutex() {
+  static std::mutex m;
+  return m;
+}
+inline Snapshot& LastCamera() {
+  static Snapshot s;
+  return s;
+}
+inline void Record(const uint8_t* cam) {
+  float tx = F(cam + 0x5C), ty = F(cam + 0x60), n = F(cam + 0x70), f = F(cam + 0x74);
+  if (!(tx > 0.01f && ty > 0.01f && tx < 3.0f && n >= 5.0f && f > 1000.0f))
+    return;
+  float aspect = tx / ty;
+  if (aspect < 1.6f || aspect > 1.95f)
+    return;  // not the 16:9 screen camera (shadows, reflections)
+  if (F(cam + 0x24) > -0.01f)
+    return;  // not looking down at the pitch (the 2D HUD camera looks straight ahead)
+  uint32_t width = uint32_t(cam[0x80]) << 24 | uint32_t(cam[0x81]) << 16 | uint32_t(cam[0x82]) << 8 | cam[0x83];
+  if (width < 1000)
+    return;  // a smaller view (the arena's big video screen)
+  std::lock_guard lock(SnapshotMutex());
+  Snapshot& s = LastCamera();
+  s.right = Get(cam); s.up = Get(cam + 0x10); s.fwd = Get(cam + 0x20); s.pos = Get(cam + 0x30);
+  s.tx = tx; s.ty = ty;
+  s.frame++;
+}
+
 }  // namespace fifa08::camera
 
 extern "C" REX_FUNC(__imp__sub_826BD808);
@@ -76,6 +111,8 @@ extern "C" REX_FUNC(sub_826BD808) {
         z = Percent(REXCVAR_GET(camera_zoom));
   uint8_t* cam = base + ctx.r3.u32;
   if ((h == 1.0f && d == 1.0f && z == 1.0f) || !ctx.r3.u32 || !IsMatchCamera(cam)) {
+    if (ctx.r3.u32)
+      Record(cam);
     __imp__sub_826BD808(ctx, base);
     return;
   }
@@ -111,6 +148,7 @@ extern "C" REX_FUNC(sub_826BD808) {
     REXLOG_INFO("camera: ({:.0f} {:.0f} {:.0f}) -> ({:.0f} {:.0f} {:.0f}), looking at ({:.0f} {:.0f} {:.0f})", pos.x,
                 pos.y, pos.z, npos.x, npos.y, npos.z, target.x, target.y, target.z);
   }
+  Record(cam);
   __imp__sub_826BD808(ctx, base);
   std::memcpy(cam, saved, sizeof saved);
 }

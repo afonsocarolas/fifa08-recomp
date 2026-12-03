@@ -140,6 +140,14 @@ public partial class GoalNetWindow : Window
         ("Basic", "Soft", 2, 0, 0),
         ("Basic", "Original", 3, 0, 0),
         ("Basic", "Stiff", 6, 0, 0),
+        ("FIFA & EA SPORTS FC", "FIFA International Soccer (1993, hardly moves)", 14, 1.05, 70),
+        ("FIFA & EA SPORTS FC", "FIFA 95 (very stiff)", 12, 1.05, 80),
+        ("FIFA & EA SPORTS FC", "FIFA 96 (short, simple rebound)", 7, 1.03, 90),
+        ("FIFA & EA SPORTS FC", "FIFA 97 (stiff, little movement)", 10, 1.04, 75),
+        ("FIFA & EA SPORTS FC", "FIFA 98: Road to World Cup (loose, classic ripple)", 1.5, 0.97, 110),
+        ("FIFA & EA SPORTS FC", "FIFA 99 (light and bouncy)", 1.5, 1.02, 160),
+        ("FIFA & EA SPORTS FC", "FIFA 2000 (firm, shallow stretch)", 7, 1.03, 75),
+        ("FIFA & EA SPORTS FC", "FIFA 2001 (stiff, small ripple)", 10, 1.05, 85),
         ("FIFA & EA SPORTS FC", "FIFA 2002 (rigid)", 12, 1.05, 80),
         ("FIFA & EA SPORTS FC", "FIFA 2003 (stiff)", 10, 1.04, 90),
         ("FIFA & EA SPORTS FC", "FIFA 2004 (firm, shallow stretch)", 8, 1.03, 75),
@@ -163,8 +171,28 @@ public partial class GoalNetWindow : Window
         ("FIFA & EA SPORTS FC", "FIFA 22 Legacy (light, quick rebound)", 2, 1.02, 130),
         ("FIFA & EA SPORTS FC", "FIFA 23 style (stretch, fast recovery)", 4, 1.0, 80),
         ("FIFA & EA SPORTS FC", "EA SPORTS FC 24 (controlled, settles slowly)", 3.5, 1.0, 60),
+        ("FIFA & EA SPORTS FC", "EA SPORTS FC 25 (smooth, natural)", 3, 0.99, 70),
+        ("FIFA & EA SPORTS FC", "EA SPORTS FC 26 (weighted, lively ripples)", 3, 0.97, 80),
+        ("FIFA & EA SPORTS FC", "EA SPORTS FC 27 (responsive, stretches more on hard shots)", 2.5, 0.97, 100),
+        ("FIFA & EA SPORTS FC", "FIFA Street (2005, tight and elastic)", 6, 1.05, 180),
         ("FIFA & EA SPORTS FC", "FIFA Street 2 (tight, fast vibration)", 8, 1.06, 140),
+        ("FIFA & EA SPORTS FC", "FIFA Street 3 (quick, big bounce)", 4, 1.04, 300),
+        ("FIFA & EA SPORTS FC", "FIFA Street (2012, compact, firm rebound)", 7, 1.04, 120),
+        ("Tournaments", "1998 FIFA World Cup (soft, deep stretch)", 1.5, 0.94, 70),
+        ("Tournaments", "2002 FIFA World Cup (broad ripple)", 2, 0.99, 105),
+        ("Tournaments", "UEFA Euro 2004 (balanced, gentle rebound)", 3, 1.0, 85),
+        ("Tournaments", "UEFA Champions League 2004-2005 (firm, responsive)", 5, 1.02, 105),
+        ("Tournaments", "UEFA Champions League 2006-2007 (smooth, weighted)", 3, 0.96, 55),
+        ("Tournaments", "UEFA Euro 2008 (flexible, smooth ripple)", 2, 1.0, 105),
+        ("Tournaments", "2010 FIFA World Cup (deep, weighted)", 2.5, 0.95, 70),
+        ("Tournaments", "UEFA Euro 2012 (firm, controlled stretch)", 5, 1.02, 80),
+        ("Tournaments", "2014 FIFA World Cup (elastic, smooth recovery)", 2, 0.99, 140),
+        ("PES, ISS & eFootball", "ISS Deluxe (stiff, short vibration)", 9, 1.05, 110),
         ("PES, ISS & eFootball", "ISS 64 (simple, big moves)", 1, 0.95, 200),
+        ("PES, ISS & eFootball", "ISS 98 (loose, big rebound)", 1, 0.95, 230),
+        ("PES, ISS & eFootball", "ISS 2000 (deep, gentle ripple)", 1.5, 0.94, 80),
+        ("PES, ISS & eFootball", "ISS 2 (flexible, quick recovery)", 2, 1.01, 100),
+        ("PES, ISS & eFootball", "ISS 3 (soft, balanced)", 2.5, 1.0, 90),
         ("PES, ISS & eFootball", "PES 1 (stiff, little movement)", 10, 1.04, 85),
         ("PES, ISS & eFootball", "PES 2 (firm, short rebound)", 6, 1.02, 65),
         ("PES, ISS & eFootball", "PES 3 (loose, gentle stretch)", 1.5, 0.95, 60),
@@ -186,6 +214,31 @@ public partial class GoalNetWindow : Window
         ("PES, ISS & eFootball", "PES 2020 (weighted, realistic)", 3, 0.97, 60),
         ("PES, ISS & eFootball", "PES 2021 style (smooth, weighted)", 3, 0.97, 50),
         ("PES, ISS & eFootball", "eFootball (flexible, weighted)", 2.5, 0.96, 50),
+        ("This Is Football", "This Is Football 1999 (stiff)", 11, 1.04, 80),
+        ("This Is Football", "This Is Football 2 (firm, short rebound)", 6, 1.02, 55),
+        ("This Is Football", "This Is Football 2002 (loose, quick ripple)", 1.5, 1.0, 115),
+        ("This Is Football", "This Is Football 2003 (soft, deep stretch)", 1.5, 0.95, 75),
+        ("This Is Football", "This Is Football 2004 (flexible, broad ripple)", 2, 1.0, 95),
+        ("This Is Football", "This Is Football 2005 (weighted, smooth recovery)", 3, 0.96, 55),
+        ("Virtua Striker", "Virtua Striker (1994, stiff)", 11, 1.05, 85),
+        ("Virtua Striker", "Virtua Striker 2 (firm, quick rebound)", 6, 1.03, 110),
+        ("Virtua Striker", "Virtua Striker 2 '98 (loose, short ripple)", 1.5, 1.01, 95),
+        ("Virtua Striker", "Virtua Striker 2 '99 (elastic, big stretch)", 2, 0.93, 260),
+        ("Virtua Striker", "Virtua Striker 2 ver. 2000 (deep, smooth rebound)", 2, 0.94, 100),
+        ("Virtua Striker", "Virtua Striker 3 (soft, broad ripple)", 1.5, 0.99, 120),
+        ("Virtua Striker", "Virtua Striker 4 (weighted, responsive)", 3, 0.97, 90),
+        ("Other classics", "Football Kingdom 2004 (very soft, deep)", 1, 0.91, 60),
+        ("Other classics", "Actua Soccer (stiff, short rebound)", 8, 1.04, 70),
+        ("Other classics", "Actua Soccer 2 (firm, quick recovery)", 5, 1.02, 110),
+        ("Other classics", "Actua Soccer 3 (loose, broad movement)", 1.5, 0.97, 110),
+        ("Other classics", "UFL (firm, natural swing)", 4, 1.02, 95),
+        ("Other classics", "RedCard 2003 (powerful stretch)", 1, 0.92, 150),
+        ("Other classics", "Sega Soccer Slam (big elastic bounce)", 2, 1.0, 350),
+        ("Other classics", "Pure Football (heavy, deep)", 2, 0.93, 20),
+        ("Other classics", "Super Mario Strikers (fast, arcade)", 4, 1.05, 220),
+        ("Other classics", "Mario Strikers Charged (powerful, energetic ripple)", 1.5, 1.0, 260),
+        ("Other classics", "Mario Strikers: Battle League (tight, quick recovery)", 8, 1.06, 160),
+        ("Other classics", "Captain Tsubasa: Rise of New Champions (dramatic stretch)", 1, 0.9, 200),
         ("Real football", "Classic 1990s (loose, big moves)", 1, 0.94, 150),
         ("Real football", "Ultra stiff (hardly moves)", 20, 1.05, 100),
         ("Real football", "Heavy net (slow, settles late)", 2, 0.96, 10),
@@ -215,6 +268,9 @@ public partial class GoalNetWindow : Window
         ("Fun", "Curtain (swings back like fabric)", 1, 0.94, 10),
         ("Fun", "Double bounce (springs back twice)", 2, 1.02, 250),
         ("Fun", "Butterfly (flutters, approximate)", 1.5, 1.02, 180),
+        ("Fun", "Liquid net (smooth, like water)", 1, 0.95, 40),
+        ("Fun", "Boomerang net (throws the ball back out)", 3, 1.05, 400),
+        ("Fun", "Satisfying net (silky ripples, calm settle)", 2, 0.97, 45),
         ("Experimental", "Water drop (ripples, approximate)", 1, 1.05, 140),
         ("Experimental", "Tornado (twisting, approximate)", 1, 0.95, 320),
         ("Experimental", "Accordion (folds and springs)", 1.5, 0.92, 280),
@@ -222,6 +278,7 @@ public partial class GoalNetWindow : Window
         ("Experimental", "Balloon (puffs out, then shrinks)", 1, 0.9, 80),
         ("Experimental", "Magnetic net (holds the ball)", 2, 0.94, 1),
         ("Experimental", "Delayed reaction (approximate)", 1.5, 0.96, 90),
+        ("Experimental", "Glitch net (fast, jittery)", 1, 1.08, 220),
         ("Experimental", "Random (a different style every match)", 3, 0, -1),
     };
     public sealed record SoftnessChoice(string Group, string Name);
@@ -323,6 +380,7 @@ public partial class GoalNetWindow : Window
         ShowSoftness(settings.NetSoftness, settings.NetTightness, settings.NetBounce);
         savedTexture = settings.NetTexture ?? "";
         ShowTextureChoice(savedTexture);
+        AnimBox.SelectedIndex = settings.NetAnim is >= 0 and <= 4 ? settings.NetAnim : 0;
         StatusText.Text = IsOriginal ? "The original net is used." : "Your saved net is used in every match.";
         ShowMesh();
     }
@@ -550,6 +608,7 @@ public partial class GoalNetWindow : Window
             savedTexture = texture;
         }
         settings.NetTexture = texture;
+        settings.NetAnim = Math.Max(0, AnimBox.SelectedIndex);
         settings.NetSoftness = SelectedPasses == OriginalPasses ? 0 : SelectedPasses;
         (settings.NetTightness, settings.NetBounce) = SelectedStyle;
         settings.NetPesStyle = false;  // replaced by tightness and bounce
