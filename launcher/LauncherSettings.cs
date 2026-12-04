@@ -47,7 +47,7 @@ public sealed class LauncherSettings
     public int GoalSlowMo { get; set; } = 0;           // game speed percent for a few seconds after a goal, 0 = off
     public int Keepers { get; set; } = 0;              // 0 normal, 1 frozen, 2 wandering (Training mode+)
     public int Crowd { get; set; } = 0;                // 0 FIFA's crowd, 1 PES 6's (from the player's ISO), 2/3 FIFA 2005's (from the player's zip)
-    public int PitchTheme { get; set; } = 0;           // 0 normal, 1 ice (slides too), 2 lava, 3 desert, 4 neon, 5 candy, 6 night sky, 7 retro, 8 beach
+    public int PitchTheme { get; set; } = 0;           // 0 normal, 1 ice (slides too), 2 lava, 3 desert, 4 neon, 5 candy, 6 night sky, 7 retro, 8 beach, 9 futsal
     public int PitchThemeWritten { get; set; } = 0;    // the theme data7's grass texture is made for
     public int BallColor { get; set; } = 0;           // BallTexture.Colors index, 0 = original
     public int BallColorWritten { get; set; } = 0;     // the colour the balls in data7 have now
@@ -191,7 +191,7 @@ public sealed class LauncherSettings
         if (PitchTheme == 1)
             args.Add("--ice_pitch=true");
         if (PitchTheme > 0)
-            args.Add($"--pitch_theme={Math.Clamp(PitchTheme, 1, 8)}");
+            args.Add($"--pitch_theme={Math.Clamp(PitchTheme, 1, 9)}");
         if (Crowd == 1 && File.Exists(PesCrowd.OutputPath(gameData)))
             args.Add($"--crowd_pcm={PesCrowd.OutputPath(gameData)}");
         if (Crowd is 2 or 3 && File.Exists(FifaCrowd.OutputPath(gameData, Crowd == 3)))

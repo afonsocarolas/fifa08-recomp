@@ -105,6 +105,21 @@ extern "C" REX_FUNC(sub_82663A00) {
 extern "C" REX_FUNC(__imp__sub_82826388);
 extern "C" REX_FUNC(sub_82826388) {
   using namespace fifa08::goalnet;
+  {
+    // Some stadiums hand the builder their own net size instead of the
+    // patched constants: use the chosen size there too.
+    uint8_t* p = base + ctx.r4.u32;
+    int width = REXCVAR_GET(goalnet_width), height = REXCVAR_GET(goalnet_height);
+    static int logged = 0;
+    if (logged < 4) {
+      logged++;
+      REXLOG_INFO("goalnet: builder got {:.1f} x {:.1f} ft", LoadBE(p + 16), LoadBE(p + 20));
+    }
+    if (width > 0)
+      StoreBE(p + 16, width / kCmPerFoot);
+    if (height > 0)
+      StoreBE(p + 20, height / kCmPerFoot);
+  }
   if (int roof = REXCVAR_GET(goalnet_roof); roof > 0) {
     uint8_t* p = base + ctx.r4.u32;
     float bottom = LoadBE(p + 24) + LoadBE(p + 80);

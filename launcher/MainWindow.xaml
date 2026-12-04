@@ -249,6 +249,7 @@
                 <ComboBoxItem Content="Night sky" Tag="6"/>
                 <ComboBoxItem Content="Retro" Tag="7"/>
                 <ComboBoxItem Content="Beach" Tag="8"/>
+                <ComboBoxItem Content="Futsal (blue court)" Tag="9"/>
               </ComboBox>
             </Grid>
           </StackPanel>

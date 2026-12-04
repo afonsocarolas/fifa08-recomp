@@ -32,12 +32,53 @@ public static class BallTexture
         ("My picture...", 0, 0, 2),  // the player's own picture, wrapped on the ball
         ("Christmas", 0, 0, 3),  // candy-cane red, white and green bands
         ("Tennis ball", 0, 0, 4),  // fuzzy yellow-green with a curving white seam
+        ("Smiley face", 0, 0, 5),  // sunny yellow with a smiley face on each side
     };
 
     // RGB565 of the tennis ball's yellow-green (205, 228, 45).
     const int TennisColor = (205 * 31 / 255) << 11 | (228 * 63 / 255) << 5 | (45 * 31 / 255);
 
     static bool IsTennis(int color) => color >= 0 && color < Colors.Length && Colors[color] is (_, 0, 0, 4);
+
+    // RGB565 of the smiley's sunny yellow (255, 214, 0).
+    const int SmileyColor = (255 * 31 / 255) << 11 | (214 * 63 / 255) << 5 | 0;
+
+    static bool IsSmiley(int color) => color >= 0 && color < Colors.Length && Colors[color] is (_, 0, 0, 5);
+
+    /// <summary>
+    /// A smiley face ball, 512 x 512: sunny yellow covered in small smiley
+    /// faces. The ball's picture is cut into patches (its panels), so one big
+    /// face would be split up; small ones in a grid stay whole.
+    /// </summary>
+    static System.Windows.Media.Imaging.BitmapSource SmileyPicture()
+    {
+        const int Size = 512;
+        var px = new byte[Size * Size * 4];
+        for (int y = 0; y < Size; y++)
+            for (int x = 0; x < Size; x++)
+            {
+                // A 4 x 4 grid of faces; every other row shifted by half a face.
+                const int Cell = 128;
+                int row = y / Cell;
+                int sx = (x + (row % 2) * Cell / 2) % Size;
+                // Face coordinates: -1..1 across the face, y down.
+                double fx = (sx % Cell - Cell / 2.0) / (Cell * 0.4), fy = (y % Cell - Cell / 2.0) / (Cell * 0.4);
+                // Small oval eyes, the right one a little bigger (like the 1963 original).
+                double ex = fx < 0 ? fx + 0.33 : fx - 0.33, eh = fx < 0 ? 0.17 : 0.19;
+                bool eye = Math.Abs(fx) < 0.6 && (ex * ex) / (0.08 * 0.08) + ((fy + 0.3) * (fy + 0.3)) / (eh * eh) <= 1;
+                // The smile: a curved band below the eyes, a bit thicker on the right.
+                double d = Math.Sqrt(fx * fx + (fy + 0.3) * (fy + 0.3));
+                bool smile = d > 0.62 && d < 0.74 + 0.05 * Math.Max(0, fx) && fy > 0.0 && Math.Abs(fx) < 0.68;
+                bool black = eye || smile;
+                int o = (y * Size + x) * 4;
+                (byte r, byte g, byte b) c = black ? ((byte)25, (byte)25, (byte)25) : ((byte)255, (byte)214, (byte)0);
+                px[o] = c.b; px[o + 1] = c.g; px[o + 2] = c.r; px[o + 3] = 255;
+            }
+        var bmp = System.Windows.Media.Imaging.BitmapSource.Create(Size, Size, 96, 96,
+            System.Windows.Media.PixelFormats.Bgra32, null, px, Size * 4);
+        bmp.Freeze();
+        return bmp;
+    }
 
     /// <summary>A tennis ball's cover, 512 x 512, for wrapping on the ball like a picture.</summary>
     static System.Windows.Media.Imaging.BitmapSource TennisPicture()
@@ -255,11 +296,13 @@ public static class BallTexture
             foreach (var e in BigArchive.Entries(path))
                 if (!IsBall(e.Name))
                     files.Add((e.Name, BigArchive.Read(path, e)));
-        if (IsPicture(color) || IsTennis(color))
+        if (IsPicture(color) || IsTennis(color) || IsSmiley(color))
         {
             System.Windows.Media.Imaging.BitmapSource picture;
             if (IsTennis(color))
                 picture = TennisPicture();
+            else if (IsSmiley(color))
+                picture = SmileyPicture();
             else
             {
                 if (!File.Exists(picturePath))
@@ -282,6 +325,8 @@ public static class BallTexture
                     // uses the small ones, which the picture does not reach).
                     if (IsTennis(color))
                         Recolor(data, _ => TennisColor);
+                    else if (IsSmiley(color))
+                        Recolor(data, _ => SmileyColor);
                     files.Add((name, NetTexture.Encode(data, picture, 512 * 512 / 2 + 256 * 256 / 2)));
                 }
                 catch (InvalidDataException)

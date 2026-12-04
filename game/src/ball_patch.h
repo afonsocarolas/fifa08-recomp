@@ -27,7 +27,7 @@
 // Ice pitch (physics): the field's two materials (short and long grass, picked by
 // angle) are each a bounciness splat then three more numbers, most likely
 // the friction: 0.55 0.1 0.025 and 0.15 0.1 0.017. Ice makes them tiny.
-//   --ice_pitch=true   (the sliding)   --pitch_theme=1..8   (the look: ice, lava, desert, neon, candy, night sky, retro, beach)
+//   --ice_pitch=true   (the sliding)   --pitch_theme=1..9   (the look: ice, lava, desert, neon, candy, night sky, retro, beach, futsal)
 
 #include <algorithm>
 #include <chrono>
@@ -52,7 +52,7 @@ REXCVAR_DEFINE_INT32(ball_size, 0, "Game", "Ball size in percent of the original
 REXCVAR_DEFINE_INT32(gravity, 0, "Game", "Gravity in percent of the original (17 = Moon, 0 = original)");
 REXCVAR_DEFINE_INT32(ball_bounce, 0, "Game", "Ball bounciness in percent of the original (0 = original)");
 REXCVAR_DEFINE_BOOL(ice_pitch, false, "Game", "Ice pitch: almost no grass friction, the ball slides on");
-REXCVAR_DEFINE_INT32(pitch_theme, 0, "Game", "Pitch colours: 0 = original, 1 = ice, 2 = lava, 3 = desert, 4 = neon, 5 = candy, 6 = night sky, 7 = retro, 8 = beach");
+REXCVAR_DEFINE_INT32(pitch_theme, 0, "Game", "Pitch colours: 0 = original, 1 = ice, 2 = lava, 3 = desert, 4 = neon, 5 = candy, 6 = night sky, 7 = retro, 8 = beach, 9 = futsal");
 REXCVAR_DEFINE_INT32(game_speed, 0, "Game", "Match speed in percent (50 = slow motion, 0 = original)");
 
 namespace fifa08::ball {
@@ -124,6 +124,7 @@ inline constexpr Theme kThemes[] = {
     {{0.06f, 0.10f, 0.35f}, {0.75f, 0.80f, 1.0f}},  // 6 night sky: deep blue, starry spots
     {{0.55f, 0.55f, 0.28f}, {0.62f, 0.50f, 0.32f}},  // 7 retro: faded olive, worn brown
     {{0.62f, 0.54f, 0.36f}, {0.55f, 0.47f, 0.31f}},  // 8 beach: pale golden sand
+    {{0.02f, 0.26f, 0.52f}, {0.02f, 0.22f, 0.46f}},  // 9 futsal: blue indoor court
 };
 inline const Theme* PitchTheme() {
   int t = REXCVAR_GET(pitch_theme);
