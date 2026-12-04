@@ -49,6 +49,8 @@
 
 REXCVAR_DEFINE_STRING(menu_music, "", "Game", "Play this song (mp3, wav, m4a, wma...) instead of FIFA's menu music, looped");
 REXCVAR_DEFINE_DOUBLE(menu_music_volume, 0.8, "Game", "Volume of your menu song (1 = as recorded)");
+#include "confetti_overlay.h"
+
 REXCVAR_DEFINE_INT32(goal_slowmo, 0, "Game", "Slow-motion goals: game speed in percent for a few seconds after a goal (0 = off)");
 REXCVAR_DEFINE_DOUBLE(goal_slowmo_seconds, 4.0, "Game", "Slow-motion goals: how long, in real seconds");
 REXCVAR_DEFINE_BOOL(goal_party, false, "Game", "Goal snow party: tell the ReShade effect Fifa_GoalSnow.fx when a goal is scored");
@@ -257,5 +259,6 @@ extern "C" REX_FUNC(sub_82692278) {
   __imp__sub_82692278(ctx, base);
   if (REXCVAR_GET(goal_party))
     fifa08::extras::CelebrateGoal();
+  fifa08::confetti::Burst();
   fifa08::extras::SlowMotionGoal();
 }

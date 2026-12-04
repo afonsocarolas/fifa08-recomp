@@ -59,11 +59,63 @@ public static class AdBoards
         return target;
     }
 
+    /// <summary>"games" instead of a picture: Olympic-style boards drawn here.</summary>
+    public const string Games = "games";
+
+    // The five ring colours: blue, yellow, black, green, red.
+    static readonly Color[] RingColors =
+    {
+        Color.FromRgb(0, 129, 200), Color.FromRgb(252, 177, 49), Color.FromRgb(20, 20, 20),
+        Color.FromRgb(0, 166, 81), Color.FromRgb(238, 51, 78),
+    };
+
+    static readonly (string text, Color back, Color fore)[] GamesAds =
+    {
+        ("SUMMER GAMES", Colors.White, Color.FromRgb(0, 129, 200)),
+        ("GO FOR GOLD", Color.FromRgb(0, 129, 200), Color.FromRgb(252, 177, 49)),
+        ("FOOTBALL TOURNAMENT", Colors.White, Color.FromRgb(20, 20, 20)),
+        ("GOLD  SILVER  BRONZE", Color.FromRgb(20, 20, 20), Color.FromRgb(252, 177, 49)),
+        ("FAIR PLAY", Colors.White, Color.FromRgb(0, 166, 81)),
+        ("FASTER HIGHER STRONGER", Color.FromRgb(0, 166, 81), Colors.White),
+        ("LET THE GAMES BEGIN", Colors.White, Color.FromRgb(238, 51, 78)),
+        ("FIFA 08 RECOMP", Color.FromRgb(238, 51, 78), Colors.White),
+    };
+
+    static BitmapSource GamesBoard()
+    {
+        var visual = new DrawingVisual();
+        var face = new Typeface(new FontFamily("Arial Black"), FontStyles.Normal, FontWeights.Black, FontStretches.Normal);
+        using (var dc = visual.RenderOpen())
+            for (int i = 0; i < 8; i++)
+            {
+                var (text, back, fore) = GamesAds[i];
+                dc.DrawRectangle(new SolidColorBrush(back), null, new Rect(0, i * 64, 512, 64));
+                // five coloured rings on the left, the text on the right
+                for (int k = 0; k < 5; k++)
+                {
+                    var ring = RingColors[k] == back ? Colors.White : RingColors[k];
+                    dc.DrawEllipse(null, new Pen(new SolidColorBrush(ring), 3.5),
+                                   new Point(18 + k * 17, i * 64 + (k % 2 == 0 ? 26 : 38)), 9, 9);
+                }
+                var ft = new FormattedText(text, System.Globalization.CultureInfo.InvariantCulture,
+                                           FlowDirection.LeftToRight, face, 34, new SolidColorBrush(fore), 1.0);
+                if (ft.Width > 380)
+                    ft.SetFontSize(34 * 380 / ft.Width);
+                dc.DrawText(ft, new Point(120 + (380 - ft.Width) / 2, i * 64 + (64 - ft.Height) / 2));
+            }
+        var target = new RenderTargetBitmap(512, 512, 96, 96, PixelFormats.Pbgra32);
+        target.Render(visual);
+        target.Freeze();
+        return target;
+    }
+
     /// <summary>8 strips of the picture, 512 x 512.</summary>
     static BitmapSource Strips(string picturePath)
     {
         if (picturePath == Christmas)
             return ChristmasBoard();
+        if (picturePath == Games)
+            return GamesBoard();
         var picture = new BitmapImage();
         picture.BeginInit();
         picture.CacheOption = BitmapCacheOption.OnLoad;
@@ -98,7 +150,7 @@ public static class AdBoards
                     files.Add((e.Name, BigArchive.Read(path, e)));
         if (picturePath.Length > 0)
         {
-            if (picturePath != Christmas && !File.Exists(picturePath))
+            if (picturePath != Christmas && picturePath != Games && !File.Exists(picturePath))
                 throw new FileNotFoundException("The ad board picture was not found: " + picturePath);
             var strips = Strips(picturePath);
             var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);

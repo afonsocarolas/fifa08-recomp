@@ -53,10 +53,12 @@ public partial class MainWindow : Window
             BallShapeBox.Items.Add(new ComboBoxItem { Content = BallShape.Names[i], Tag = i });
         SelectByTag(BallShapeBox, settings.BallShape);
         SelectByTag(BallTrailBox, settings.BallTrail is >= 0 and <= 4 ? settings.BallTrail : 0);
+        SelectByTag(BallGlowBox, settings.BallGlow is >= 0 and <= 8 ? settings.BallGlow : 0);
+        GlowSlider.Value = Math.Clamp(settings.BallGlowStrength, 0, 200);
         for (int i = 0; i < RefereeKit.Colors.Length; i++)
             RefereeBox.Items.Add(new ComboBoxItem { Content = RefereeKit.Colors[i].name, Tag = i });
         SelectByTag(RefereeBox, settings.RefereeColor);
-        SelectByTag(AdBox, settings.AdPicture == AdBoards.Christmas ? 2 : settings.AdPicture.Length > 0 ? 1 : 0);
+        SelectByTag(AdBox, settings.AdPicture == AdBoards.Christmas ? 2 : settings.AdPicture == AdBoards.Games ? 3 : settings.AdPicture.Length > 0 ? 1 : 0);
         for (int i = 0; i < Scoreboard.Colors.Length; i++)
             ScoreColorBox.Items.Add(new ComboBoxItem { Content = Scoreboard.Colors[i].name, Tag = i });
         SelectByTag(ScoreColorBox, settings.ScoreColor);
@@ -69,6 +71,7 @@ public partial class MainWindow : Window
         MusicBox.SelectionChanged += OnMusicChosen;
         SelectByTag(GoalPartyBox, settings.GoalParty ? Math.Clamp(settings.GoalPartyStyle, 1, 3) : 0);
         SelectByTag(DiscoBox, settings.Disco ? 1 : 0);
+        SelectByTag(ConfettiBox, settings.GoalConfetti is >= 0 and <= 3 ? settings.GoalConfetti : 0);
         SelectByTag(SlowMoBox, settings.GoalSlowMo is 50 or 30 or 20 ? settings.GoalSlowMo : 0);
         SelectByTag(EndlessBox, settings.EndlessMatch ? 1 : 0);
         SelectByTag(KeeperBox, settings.Keepers is 1 or 2 ? settings.Keepers : 0);
@@ -86,6 +89,8 @@ public partial class MainWindow : Window
         SelectByTag(GravityBox, settings.Gravity);
         SelectByTag(GameSpeedBox, settings.GameSpeed);
         SelectByTag(CrowdBox, settings.Crowd);
+        var (_, fansData) = FindGame();
+        SelectByTag(FansBox, fansData != null && CrowdLook.IsOn(fansData) ? 1 : 0);
         loaded = true;
         SelectByTag(PitchBox, settings.PitchTheme);
         BallSizeBox.SelectedItem = BallSizeBox.Items.OfType<ComboBoxItem>()
@@ -108,6 +113,7 @@ public partial class MainWindow : Window
         if (party > 0)
             settings.GoalPartyStyle = party;
         settings.Disco = (DiscoBox.SelectedItem as ComboBoxItem)?.Tag as string == "1";
+        settings.GoalConfetti = int.Parse((ConfettiBox.SelectedItem as ComboBoxItem)?.Tag as string ?? "0");
         settings.GoalSlowMo = int.Parse((SlowMoBox.SelectedItem as ComboBoxItem)?.Tag as string ?? "0");
         settings.EndlessMatch = (EndlessBox.SelectedItem as ComboBoxItem)?.Tag as string == "1";
         settings.Keepers = int.Parse((KeeperBox.SelectedItem as ComboBoxItem)?.Tag as string ?? "0");
@@ -127,6 +133,8 @@ public partial class MainWindow : Window
         settings.RefereeColor = (RefereeBox.SelectedItem as ComboBoxItem)?.Tag as int? ?? 0;
         settings.BallShape = (BallShapeBox.SelectedItem as ComboBoxItem)?.Tag as int? ?? 0;
         settings.BallTrail = int.Parse((BallTrailBox.SelectedItem as ComboBoxItem)?.Tag as string ?? "0");
+        settings.BallGlow = int.Parse((BallGlowBox.SelectedItem as ComboBoxItem)?.Tag as string ?? "0");
+        settings.BallGlowStrength = (int)GlowSlider.Value;
         settings.BallSize = int.Parse((BallSizeBox.SelectedItem as ComboBoxItem)?.Tag as string ?? "0");
         settings.BallBounce = int.Parse((BallBounceBox.SelectedItem as ComboBoxItem)?.Tag as string ?? "0");
         settings.Gravity = int.Parse((GravityBox.SelectedItem as ComboBoxItem)?.Tag as string ?? "0");
@@ -186,7 +194,13 @@ public partial class MainWindow : Window
     /// </summary>
     void OnCrowdChosen(object sender, SelectionChangedEventArgs e)
     {
-        if (!loaded || (CrowdBox.SelectedItem as ComboBoxItem)?.Tag as string != "1")
+        string? tag = (CrowdBox.SelectedItem as ComboBoxItem)?.Tag as string;
+        if (loaded && tag is "2" or "3")
+        {
+            ChooseFifaCrowd(tag == "3");
+            return;
+        }
+        if (!loaded || tag != "1")
             return;
         var (_, data) = FindGame();
         if (data == null || File.Exists(PesCrowd.OutputPath(data)))
@@ -220,6 +234,101 @@ public partial class MainWindow : Window
         }
     }
 
+    /// <summary>
+    /// The FIFA 2005 fans are made from the player's own crowd pictures zip
+    /// ("Crowd (Day)") and go in data7; choosing FIFA takes them out again.
+    /// </summary>
+    void OnFansChosen(object sender, SelectionChangedEventArgs e)
+    {
+        if (!loaded)
+            return;
+        var (_, data) = FindGame();
+        if (data == null)
+            return;
+        bool want = (FansBox.SelectedItem as ComboBoxItem)?.Tag as string == "1";
+        if (want == CrowdLook.IsOn(data))
+            return;
+        string? zip = null;
+        if (want)
+        {
+            var dialog = new Microsoft.Win32.OpenFileDialog
+            {
+                Title = "Open the FIFA Soccer 2005 \"Crowd (Day)\" pictures zip",
+                Filter = "Zip file (*.zip)|*.zip|All files|*.*",
+            };
+            if (dialog.ShowDialog(this) != true)
+            {
+                SelectByTag(FansBox, 0);
+                return;
+            }
+            zip = dialog.FileName;
+        }
+        try
+        {
+            Cursor = System.Windows.Input.Cursors.Wait;
+            if (zip != null)
+            {
+                StatusText.Text = "Making the FIFA 2005 fans...";
+                CrowdLook.Build(zip, data);
+                StatusText.Text = "FIFA 2005 fans ready. Press Play.";
+            }
+            else
+            {
+                CrowdLook.Remove(data);
+                StatusText.Text = "FIFA's own fans are back.";
+            }
+        }
+        catch (Exception ex)
+        {
+            string message = ex is IOException ? "Close the game first, then choose again." : ex.Message;
+            MessageBox.Show(this, message, "Could not change the fans", MessageBoxButton.OK, MessageBoxImage.Warning);
+            SelectByTag(FansBox, CrowdLook.IsOn(data) ? 1 : 0);
+        }
+        finally
+        {
+            Cursor = null;
+        }
+    }
+
+    /// <summary>
+    /// The FIFA 2005 crowd is made from the player's own crowd sound zip, once,
+    /// into the game files folder (fifa2005_local).
+    /// </summary>
+    void ChooseFifaCrowd(bool stadium)
+    {
+        var (_, data) = FindGame();
+        if (data == null || File.Exists(FifaCrowd.OutputPath(data, stadium)))
+            return;
+        var dialog = new Microsoft.Win32.OpenFileDialog
+        {
+            Title = stadium ? "Open the FIFA Soccer 2005 \"Crowds (Stadium Version)\" zip"
+                            : "Open the FIFA Soccer 2005 \"Crowds (Normal)\" zip",
+            Filter = "Zip file (*.zip)|*.zip|All files|*.*",
+        };
+        if (dialog.ShowDialog(this) != true)
+        {
+            SelectByTag(CrowdBox, 0);
+            return;
+        }
+        try
+        {
+            Cursor = System.Windows.Input.Cursors.Wait;
+            StatusText.Text = "Making the FIFA 2005 crowd sound...";
+            FifaCrowd.Build(dialog.FileName, data, stadium);
+            StatusText.Text = "FIFA 2005 crowd ready. Press Play.";
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show(this, ex.Message, "Could not use the FIFA 2005 crowd", MessageBoxButton.OK,
+                            MessageBoxImage.Warning);
+            SelectByTag(CrowdBox, 0);
+        }
+        finally
+        {
+            Cursor = null;
+        }
+    }
+
     void OnModeChanged(object sender, RoutedEventArgs e)
     {
         if (WindowSizeBox != null)
@@ -230,6 +339,26 @@ public partial class MainWindow : Window
     {
         if (SharpnessSlider != null)
             SharpnessSlider.IsEnabled = UpBilinear.IsChecked != true;
+    }
+
+    void OnGlowStrengthChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
+    {
+        if (GlowText != null)
+            GlowText.Text = $"{(int)e.NewValue}%";
+    }
+
+    void OnGlowChosen(object sender, SelectionChangedEventArgs e)
+    {
+        if (!loaded || (BallGlowBox.SelectedItem as ComboBoxItem)?.Tag as string != "8")
+            return;
+        int c = settings.BallGlowColor;
+        using var dialog = new System.Windows.Forms.ColorDialog
+        {
+            FullOpen = true,
+            Color = System.Drawing.Color.FromArgb((c >> 16) & 255, (c >> 8) & 255, c & 255),
+        };
+        if (dialog.ShowDialog() == System.Windows.Forms.DialogResult.OK)
+            settings.BallGlowColor = dialog.Color.R << 16 | dialog.Color.G << 8 | dialog.Color.B;
     }
 
     void OnSharpnessChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
@@ -315,7 +444,7 @@ public partial class MainWindow : Window
         string tag = (AdBox.SelectedItem as ComboBoxItem)?.Tag as string ?? "0";
         if (tag != "1")
         {
-            settings.AdPicture = tag == "2" ? AdBoards.Christmas : "";
+            settings.AdPicture = tag == "2" ? AdBoards.Christmas : tag == "3" ? AdBoards.Games : "";
             return;
         }
         var dialog = new Microsoft.Win32.OpenFileDialog
@@ -325,7 +454,7 @@ public partial class MainWindow : Window
         };
         if (dialog.ShowDialog(this) == true)
             settings.AdPicture = dialog.FileName;
-        else if (settings.AdPicture.Length == 0 || settings.AdPicture == AdBoards.Christmas)
+        else if (settings.AdPicture.Length == 0 || settings.AdPicture == AdBoards.Christmas || settings.AdPicture == AdBoards.Games)
         {
             settings.AdPicture = "";
             SelectByTag(AdBox, 0);

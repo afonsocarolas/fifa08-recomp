@@ -171,6 +171,38 @@
                 <ColumnDefinition Width="80"/>
                 <ColumnDefinition/>
               </Grid.ColumnDefinitions>
+              <TextBlock Text="Glow" VerticalAlignment="Center"/>
+              <ComboBox x:Name="BallGlowBox" Grid.Column="1" HorizontalAlignment="Left" MinWidth="140"
+                        ToolTip="Makes the ball glow like a neon light."
+                        SelectionChanged="OnGlowChosen">
+                <ComboBoxItem Content="Off (original)" Tag="0"/>
+                <ComboBoxItem Content="White glow" Tag="1"/>
+                <ComboBoxItem Content="Neon blue" Tag="2"/>
+                <ComboBoxItem Content="Neon green" Tag="3"/>
+                <ComboBoxItem Content="Fire glow" Tag="4"/>
+                <ComboBoxItem Content="Golden glow" Tag="5"/>
+                <ComboBoxItem Content="Rainbow glow" Tag="6"/>
+                <ComboBoxItem Content="Pulsating glow" Tag="7"/>
+                <ComboBoxItem Content="Custom colour..." Tag="8"/>
+              </ComboBox>
+            </Grid>
+            <Grid Margin="0,8,0,0">
+              <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="80"/>
+                <ColumnDefinition/>
+                <ColumnDefinition Width="44"/>
+              </Grid.ColumnDefinitions>
+              <TextBlock Text="Glow power" VerticalAlignment="Center"/>
+              <Slider x:Name="GlowSlider" Grid.Column="1" Minimum="0" Maximum="200"
+                      TickFrequency="10" IsSnapToTickEnabled="True" VerticalAlignment="Center"
+                      ValueChanged="OnGlowStrengthChanged"/>
+              <TextBlock x:Name="GlowText" Grid.Column="2" HorizontalAlignment="Right" VerticalAlignment="Center"/>
+            </Grid>
+            <Grid Margin="0,8,0,0">
+              <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="80"/>
+                <ColumnDefinition/>
+              </Grid.ColumnDefinitions>
               <TextBlock Text="Shape" VerticalAlignment="Center"/>
               <ComboBox x:Name="BallShapeBox" Grid.Column="1" HorizontalAlignment="Left" MinWidth="140"
                         ToolTip="How the ball looks. It still rolls and bounces like a round ball."/>
@@ -216,6 +248,7 @@
                 <ComboBoxItem Content="Candy" Tag="5"/>
                 <ComboBoxItem Content="Night sky" Tag="6"/>
                 <ComboBoxItem Content="Retro" Tag="7"/>
+                <ComboBoxItem Content="Beach" Tag="8"/>
               </ComboBox>
             </Grid>
           </StackPanel>
@@ -316,6 +349,21 @@
                         SelectionChanged="OnCrowdChosen">
                 <ComboBoxItem Content="FIFA (original)" Tag="0"/>
                 <ComboBoxItem Content="PES 6 (from your PES 6 ISO)" Tag="1"/>
+                <ComboBoxItem Content="FIFA 2005 (from your crowd zip)" Tag="2"/>
+                <ComboBoxItem Content="FIFA 2005 stadium (from your crowd zip)" Tag="3"/>
+              </ComboBox>
+            </Grid>
+            <Grid Margin="0,8,0,0">
+              <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="80"/>
+                <ColumnDefinition/>
+              </Grid.ColumnDefinitions>
+              <TextBlock Text="Fans" VerticalAlignment="Center"/>
+              <ComboBox x:Name="FansBox" Grid.Column="1" HorizontalAlignment="Left" MinWidth="140"
+                        SelectionChanged="OnFansChosen"
+                        ToolTip="How the people in the stands look.">
+                <ComboBoxItem Content="FIFA (original)" Tag="0"/>
+                <ComboBoxItem Content="FIFA 2005 (from your zip)" Tag="1"/>
               </ComboBox>
             </Grid>
             <Grid Margin="0,8,0,0">
@@ -328,6 +376,7 @@
                 <ComboBoxItem Content="Original" Tag="0"/>
                 <ComboBoxItem Content="My picture..." Tag="1"/>
                 <ComboBoxItem Content="Christmas" Tag="2"/>
+                <ComboBoxItem Content="Olympic games" Tag="3"/>
               </ComboBox>
             </Grid>
           </StackPanel>
@@ -407,6 +456,20 @@
                 <ComboBoxItem Content="Snow party" Tag="1"/>
                 <ComboBoxItem Content="Fireworks" Tag="2"/>
                 <ComboBoxItem Content="Snow + fireworks" Tag="3"/>
+              </ComboBox>
+            </Grid>
+            <Grid Margin="0,8,0,0">
+              <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="110"/>
+                <ColumnDefinition/>
+              </Grid.ColumnDefinitions>
+              <TextBlock Text="Goal confetti" VerticalAlignment="Center"/>
+              <ComboBox x:Name="ConfettiBox" Grid.Column="1" HorizontalAlignment="Left" MinWidth="140"
+                        ToolTip="Confetti shoots up from the corners and rains down after every goal.">
+                <ComboBoxItem Content="Off" Tag="0"/>
+                <ComboBoxItem Content="Colourful" Tag="1"/>
+                <ComboBoxItem Content="Gold" Tag="2"/>
+                <ComboBoxItem Content="Olympic colours" Tag="3"/>
               </ComboBox>
             </Grid>
             <Grid Margin="0,8,0,0">

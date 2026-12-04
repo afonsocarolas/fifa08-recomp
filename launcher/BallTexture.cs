@@ -31,7 +31,38 @@ public static class BallTexture
         ("Chrome", 0, 0, 1),  // the browser logo's red, yellow, green and blue, in bands
         ("My picture...", 0, 0, 2),  // the player's own picture, wrapped on the ball
         ("Christmas", 0, 0, 3),  // candy-cane red, white and green bands
+        ("Tennis ball", 0, 0, 4),  // fuzzy yellow-green with a curving white seam
     };
+
+    // RGB565 of the tennis ball's yellow-green (205, 228, 45).
+    const int TennisColor = (205 * 31 / 255) << 11 | (228 * 63 / 255) << 5 | (45 * 31 / 255);
+
+    static bool IsTennis(int color) => color >= 0 && color < Colors.Length && Colors[color] is (_, 0, 0, 4);
+
+    /// <summary>A tennis ball's cover, 512 x 512, for wrapping on the ball like a picture.</summary>
+    static System.Windows.Media.Imaging.BitmapSource TennisPicture()
+    {
+        const int Size = 512;
+        var px = new byte[Size * Size * 4];
+        var random = new Random(8);
+        for (int y = 0; y < Size; y++)
+            for (int x = 0; x < Size; x++)
+            {
+                double u = (double)x / Size, v = (double)y / Size;
+                // The seam: one wavy line around the ball, up and down twice.
+                double seam = 0.5 + 0.27 * Math.Sin(4 * Math.PI * u);
+                bool white = Math.Abs(v - seam) < 0.022;
+                double fuzz = 0.88 + 0.12 * random.NextDouble();
+                int o = (y * Size + x) * 4;
+                (byte r, byte g, byte b) c = white ? ((byte)245, (byte)245, (byte)235)
+                    : ((byte)(205 * fuzz), (byte)(228 * fuzz), (byte)(45 * fuzz));
+                px[o] = c.b; px[o + 1] = c.g; px[o + 2] = c.r; px[o + 3] = 255;
+            }
+        var bmp = System.Windows.Media.Imaging.BitmapSource.Create(Size, Size, 96, 96,
+            System.Windows.Media.PixelFormats.Bgra32, null, px, Size * 4);
+        bmp.Freeze();
+        return bmp;
+    }
 
     static bool IsRainbow(byte r, byte g, byte b) => r == 0 && g == 0 && b == 0;
     static bool IsChrome(byte r, byte g, byte b) => r == 0 && g == 0 && b == 1;
@@ -224,22 +255,33 @@ public static class BallTexture
             foreach (var e in BigArchive.Entries(path))
                 if (!IsBall(e.Name))
                     files.Add((e.Name, BigArchive.Read(path, e)));
-        if (IsPicture(color))
+        if (IsPicture(color) || IsTennis(color))
         {
-            if (!File.Exists(picturePath))
-                throw new FileNotFoundException("The ball picture was not found: " + picturePath);
-            var picture = new System.Windows.Media.Imaging.BitmapImage();
-            picture.BeginInit();
-            picture.CacheOption = System.Windows.Media.Imaging.BitmapCacheOption.OnLoad;
-            picture.UriSource = new Uri(picturePath);
-            picture.EndInit();
-            picture.Freeze();
+            System.Windows.Media.Imaging.BitmapSource picture;
+            if (IsTennis(color))
+                picture = TennisPicture();
+            else
+            {
+                if (!File.Exists(picturePath))
+                    throw new FileNotFoundException("The ball picture was not found: " + picturePath);
+                var image = new System.Windows.Media.Imaging.BitmapImage();
+                image.BeginInit();
+                image.CacheOption = System.Windows.Media.Imaging.BitmapCacheOption.OnLoad;
+                image.UriSource = new Uri(picturePath);
+                image.EndInit();
+                image.Freeze();
+                picture = image;
+            }
             foreach (var (name, archive, entry) in Originals(dataFolder))
             {
                 byte[] data = BigArchive.Read(archive, entry);
                 try
                 {
                     // Only the colour map's big levels: what follows it is the normal map.
+                    // A tennis ball is yellow on every level (far away the game
+                    // uses the small ones, which the picture does not reach).
+                    if (IsTennis(color))
+                        Recolor(data, _ => TennisColor);
                     files.Add((name, NetTexture.Encode(data, picture, 512 * 512 / 2 + 256 * 256 / 2)));
                 }
                 catch (InvalidDataException)

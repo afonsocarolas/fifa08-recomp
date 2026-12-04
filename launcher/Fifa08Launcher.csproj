@@ -20,4 +20,8 @@
     <EmbeddedResource Include="reshade\*.fx" LogicalName="reshade.%(Filename)%(Extension)" />
   </ItemGroup>
 
+  <ItemGroup>
+    <PackageReference Include="NVorbis" Version="0.10.5" />
+  </ItemGroup>
+
 </Project>

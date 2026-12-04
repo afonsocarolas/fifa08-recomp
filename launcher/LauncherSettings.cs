@@ -43,15 +43,19 @@ public sealed class LauncherSettings
     public int Gravity { get; set; } = 0;              // percent of the original gravity (17 = Moon), 0 = original
     public int GameSpeed { get; set; } = 0;            // match speed percent, 0 = original
     public bool EndlessMatch { get; set; } = false;    // halves never end (Training mode+)
+    public int GoalConfetti { get; set; } = 0;         // 0 off, 1 colourful, 2 gold, 3 Olympic colours
     public int GoalSlowMo { get; set; } = 0;           // game speed percent for a few seconds after a goal, 0 = off
     public int Keepers { get; set; } = 0;              // 0 normal, 1 frozen, 2 wandering (Training mode+)
-    public int Crowd { get; set; } = 0;                // 0 FIFA's crowd, 1 PES 6's (built from the player's ISO)
-    public int PitchTheme { get; set; } = 0;           // 0 normal, 1 ice (slides too), 2 lava, 3 desert, 4 neon
+    public int Crowd { get; set; } = 0;                // 0 FIFA's crowd, 1 PES 6's (from the player's ISO), 2/3 FIFA 2005's (from the player's zip)
+    public int PitchTheme { get; set; } = 0;           // 0 normal, 1 ice (slides too), 2 lava, 3 desert, 4 neon, 5 candy, 6 night sky, 7 retro, 8 beach
     public int PitchThemeWritten { get; set; } = 0;    // the theme data7's grass texture is made for
     public int BallColor { get; set; } = 0;           // BallTexture.Colors index, 0 = original
     public int BallColorWritten { get; set; } = 0;     // the colour the balls in data7 have now
     public int BallShape { get; set; } = 0;            // BallShape.Names index, 0 = round
     public int BallTrail { get; set; } = 0;            // 0 off, 1 fire, 2 rainbow, 3 ice, 4 gold
+    public int BallGlow { get; set; } = 0;             // 0 off, 1 white, 2 neon blue, 3 neon green, 4 fire, 5 gold, 6 rainbow, 7 pulsating, 8 custom
+    public int BallGlowColor { get; set; } = 0xFF30C8; // custom glow colour, 0xRRGGBB
+    public int BallGlowStrength { get; set; } = 100;   // percent, 0-200
     public int NetAnim { get; set; } = 0;              // 0 off, 1 scrolling, 2 rainbow, 3 pulse, 4 disco
     public int BallShapeWritten { get; set; } = 0;     // the shape the ball models in data7 have now
     public int RefereeColor { get; set; } = 0;         // RefereeKit.Colors index, 0 = original
@@ -169,8 +173,17 @@ public sealed class LauncherSettings
             args.Add("--endless_match=true");
         if (BallTrail is >= 1 and <= 4)
             args.Add($"--ball_trail={BallTrail}");
+        if (BallGlow is >= 1 and <= 8)
+        {
+            args.Add($"--ball_glow={BallGlow}");
+            args.Add($"--ball_glow_strength={Math.Clamp(BallGlowStrength, 0, 200)}");
+            if (BallGlow == 8)
+                args.Add($"--ball_glow_color={BallGlowColor & 0xFFFFFF}");
+        }
         if (NetAnim is >= 1 and <= 4)
             args.Add($"--net_anim={NetAnim}");
+        if (GoalConfetti is >= 1 and <= 3)
+            args.Add($"--goal_confetti={GoalConfetti}");
         if (GoalSlowMo is > 0 and < 100)
             args.Add($"--goal_slowmo={GoalSlowMo}");
         if (Keepers is 1 or 2)
@@ -178,9 +191,11 @@ public sealed class LauncherSettings
         if (PitchTheme == 1)
             args.Add("--ice_pitch=true");
         if (PitchTheme > 0)
-            args.Add($"--pitch_theme={Math.Clamp(PitchTheme, 1, 7)}");
+            args.Add($"--pitch_theme={Math.Clamp(PitchTheme, 1, 8)}");
         if (Crowd == 1 && File.Exists(PesCrowd.OutputPath(gameData)))
             args.Add($"--crowd_pcm={PesCrowd.OutputPath(gameData)}");
+        if (Crowd is 2 or 3 && File.Exists(FifaCrowd.OutputPath(gameData, Crowd == 3)))
+            args.Add($"--crowd_pcm={FifaCrowd.OutputPath(gameData, Crowd == 3)}");
         if (RetroSound > 0)
             args.Add($"--retro_sound={Math.Clamp(RetroSound, 1, 3)}");
         if (MenuMusic.Length > 0 && File.Exists(MenuMusic))

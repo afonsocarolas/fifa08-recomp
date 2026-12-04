@@ -1,7 +1,8 @@
 #pragma once
 
-// Ball trail (--ball_trail=1..4): a glowing comet tail behind the ball,
-// drawn with the SDK's ImGui overlay on top of the game.
+// Ball trail (--ball_trail=1..4): a glowing comet tail behind the ball, and
+// ball glow (--ball_glow=1..8): a neon halo around the ball. Both are drawn
+// with the SDK's ImGui overlay on top of the game.
 //
 // Where the ball is: the ball's draw uses a world matrix kept in guest memory,
 // 3 rotation rows scaled by 1.1 (the model's radius 10 -> an 11 cm ball, times
@@ -11,7 +12,9 @@
 // heap) when there is none, or when it has stood still for 3 seconds (an old
 // copy can stay in memory, frozen), and follows the copy that moves. Where the camera
 // is: camera_patch.h records the main 3D camera as it is drawn.
-//   1 = fire, 2 = rainbow, 3 = ice, 4 = gold
+//   trail: 1 = fire, 2 = rainbow, 3 = ice, 4 = gold
+//   glow:  1 = white, 2 = neon blue, 3 = neon green, 4 = fire, 5 = gold,
+//          6 = rainbow, 7 = pulsating (neon blue), 8 = custom (--ball_glow_color)
 
 #include <algorithm>
 #include <atomic>
@@ -35,8 +38,13 @@
 
 #include "ball_patch.h"
 #include "camera_patch.h"
+#include "confetti_overlay.h"
 
 REXCVAR_DEFINE_INT32(ball_trail, 0, "Game", "Ball trail: 0 off, 1 fire, 2 rainbow, 3 ice, 4 gold");
+REXCVAR_DEFINE_INT32(ball_glow, 0, "Game",
+                     "Ball glow: 0 off, 1 white, 2 neon blue, 3 neon green, 4 fire, 5 gold, 6 rainbow, 7 pulsating, 8 custom");
+REXCVAR_DEFINE_INT32(ball_glow_color, 0xFF30C8, "Game", "Ball glow custom colour (0xRRGGBB), for --ball_glow=8");
+REXCVAR_DEFINE_INT32(ball_glow_strength, 100, "Game", "Ball glow strength in percent (0-200)");
 
 namespace fifa08::trail {
 
@@ -114,10 +122,10 @@ class Overlay final : public rex::ui::ImGuiDialog {
 
  protected:
   void OnDraw(ImGuiIO& io) override {
-    int style = REXCVAR_GET(ball_trail);
+    int style = REXCVAR_GET(ball_trail), glow = REXCVAR_GET(ball_glow);
     uint32_t at = BallMatrix().load();
     const float w = io.DisplaySize.x, h = io.DisplaySize.y;
-    if (style <= 0 || !at || w <= 0 || h <= 0)
+    if ((style <= 0 && glow <= 0) || !at || w <= 0 || h <= 0)
       return;
     if (!REX_KERNEL_STATE())
       return;
@@ -160,34 +168,31 @@ class Overlay final : public rex::ui::ImGuiDialog {
       gh = w / aspect;
       gy = (h - gh) * 0.5f;
     }
-    // Screen positions of the trail, oldest first.
-    std::vector<ImVec2> pts;
-    for (const Point& p : points_) {
-      float dx = p.pos.x - cam.pos.x, dy = p.pos.y - cam.pos.y, dz = p.pos.z - cam.pos.z;
+    // A world point on screen; false when it is behind the camera.
+    auto project = [&](const V& p, ImVec2& out, float& depth) {
+      float dx = p.x - cam.pos.x, dy = p.y - cam.pos.y, dz = p.z - cam.pos.z;
       float vx = dx * cam.right.x + dy * cam.right.y + dz * cam.right.z;
       float vy = dx * cam.up.x + dy * cam.up.y + dz * cam.up.z;
       float vz = dx * cam.fwd.x + dy * cam.fwd.y + dz * cam.fwd.z;
       if (vz < 10.0f)
-        continue;  // behind the camera
+        return false;
       // The camera's first row points to the screen's left.
       float sx = -vx / (vz * cam.tx), sy = vy / (vz * cam.ty);
-      pts.push_back(ImVec2(gx + (0.5f + 0.5f * sx) * gw, gy + (0.5f - 0.5f * sy) * gh));
-    }
-    if (pts.size() < 2)
-      return;
-    // Hardly moving: no trail.
-    float travelled = 0;
-    for (size_t i = 1; i < pts.size(); i++)
-      travelled += std::hypot(pts[i].x - pts[i - 1].x, pts[i].y - pts[i - 1].y);
-    if (travelled < gh * 0.02f)
-      return;
+      out = ImVec2(gx + (0.5f + 0.5f * sx) * gw, gy + (0.5f - 0.5f * sy) * gh);
+      depth = vz;
+      return true;
+    };
     ImDrawList* dl = ImGui::GetForegroundDrawList();
-    const float width = std::max(3.0f, gh * 0.012f);
-    for (size_t i = 1; i < pts.size(); i++) {
-      float k = float(i) / float(pts.size() - 1);  // 0 = oldest, 1 = at the ball
-      ImU32 c = Colour(style, k, now);
-      dl->AddLine(pts[i - 1], pts[i], c & 0x00FFFFFF | (uint32_t(40 * k) << 24), width * (0.6f + 1.6f * k));  // glow
-      dl->AddLine(pts[i - 1], pts[i], c & 0x00FFFFFF | (uint32_t(220 * k) << 24), width * (0.3f + 0.7f * k));
+    if (style > 0)
+      DrawTrail(dl, style, now, gh, project);
+    if (glow > 0) {
+      ImVec2 c;
+      float vz;
+      if (project(ball, c, vz)) {
+        // The ball's radius on screen: 10 model units times the matrix scale, in cm.
+        float r = std::max(2.0f, 10.0f * Scale() / (vz * cam.ty) * 0.5f * gh);
+        DrawGlow(dl, glow, now, c, r);
+      }
     }
   }
 
@@ -209,11 +214,86 @@ class Overlay final : public rex::ui::ImGuiDialog {
     }
   }
 
+  template <typename Project>
+  void DrawTrail(ImDrawList* dl, int style, double now, float gh, Project& project) {
+    // Screen positions of the trail, oldest first.
+    std::vector<ImVec2> pts;
+    for (const Point& p : points_) {
+      ImVec2 s;
+      float vz;
+      if (project(p.pos, s, vz))
+        pts.push_back(s);
+    }
+    if (pts.size() < 2)
+      return;
+    // Hardly moving: no trail.
+    float travelled = 0;
+    for (size_t i = 1; i < pts.size(); i++)
+      travelled += std::hypot(pts[i].x - pts[i - 1].x, pts[i].y - pts[i - 1].y);
+    if (travelled < gh * 0.02f)
+      return;
+    const float width = std::max(3.0f, gh * 0.012f);
+    for (size_t i = 1; i < pts.size(); i++) {
+      float k = float(i) / float(pts.size() - 1);  // 0 = oldest, 1 = at the ball
+      ImU32 c = Colour(style, k, now);
+      dl->AddLine(pts[i - 1], pts[i], c & 0x00FFFFFF | (uint32_t(40 * k) << 24), width * (0.6f + 1.6f * k));  // glow
+      dl->AddLine(pts[i - 1], pts[i], c & 0x00FFFFFF | (uint32_t(220 * k) << 24), width * (0.3f + 0.7f * k));
+    }
+  }
+
+  static ImU32 GlowColour(int glow, double now) {
+    switch (glow) {
+      case 1:
+        return IM_COL32(255, 255, 255, 255);
+      case 2:
+      case 7:  // pulsating neon blue
+        return IM_COL32(40, 170, 255, 255);
+      case 3:
+        return IM_COL32(60, 255, 100, 255);
+      case 4: {  // fire: flickers between orange and yellow
+        float f = 0.5f + 0.5f * std::sin(float(now) * 17.0f) * std::sin(float(now) * 5.3f);
+        return IM_COL32(255, int(90 + 90 * f), 20, 255);
+      }
+      case 5:
+        return IM_COL32(255, 200, 50, 255);
+      case 6: {
+        float r, g, b;
+        ImGui::ColorConvertHSVtoRGB(std::fmod(float(now) * 0.4f, 1.0f), 0.9f, 1.0f, r, g, b);
+        return IM_COL32(int(r * 255), int(g * 255), int(b * 255), 255);
+      }
+      default: {  // custom 0xRRGGBB
+        uint32_t v = uint32_t(REXCVAR_GET(ball_glow_color));
+        return IM_COL32((v >> 16) & 255, (v >> 8) & 255, v & 255, 255);
+      }
+    }
+  }
+
+  // A neon light: a bright rim on the ball, a soft tint over it and a halo
+  // that fades out to three times the ball's size.
+  static void DrawGlow(ImDrawList* dl, int glow, double now, ImVec2 c, float r) {
+    float s = std::clamp(REXCVAR_GET(ball_glow_strength), 0, 200) / 100.0f;
+    if (glow == 7)
+      s *= 0.55f + 0.45f * std::sin(float(now) * 7.5f);
+    if (s <= 0.0f)
+      return;
+    ImU32 rgb = GlowColour(glow, now) & 0x00FFFFFF;
+    auto a = [&](float v) { return rgb | (uint32_t(std::clamp(v * s, 0.0f, 255.0f)) << 24); };
+    const int rings = 16;
+    const float spread = 2.0f * r, step = spread / rings;
+    for (int i = 0; i < rings; i++) {
+      float k = (i + 0.5f) / rings;  // 0 at the ball's edge, 1 far out
+      dl->AddCircle(c, r + k * spread, a(70.0f * (1 - k) * (1 - k)), 48, step + 1.0f);
+    }
+    dl->AddCircleFilled(c, r, a(45.0f), 32);
+    dl->AddCircle(c, r, a(200.0f), 48, std::max(1.5f, r * 0.18f));
+  }
+
   std::deque<Point> points_;
 };
 
 inline void Start(rex::ui::ImGuiDrawer* drawer) {
-  if (REXCVAR_GET(ball_trail) <= 0 || !drawer)
+  fifa08::confetti::Start(drawer);  // the other overlay on the game
+  if ((REXCVAR_GET(ball_trail) <= 0 && REXCVAR_GET(ball_glow) <= 0) || !drawer)
     return;
   new Overlay(drawer);  // owned by the drawer
   std::thread([] {
