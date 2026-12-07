@@ -35,7 +35,8 @@ public static class PesNet
     {
         string path = Path.Combine(dataFolder, BigArchive.ModArchive);
         return File.Exists(path) &&
-               BigArchive.Entries(path).Any(e => e.Name.Equals(Files[0], StringComparison.OrdinalIgnoreCase));
+               BigArchive.Entries(path).Any(e => e.Name.Equals(Files[0], StringComparison.OrdinalIgnoreCase)) &&
+               !Fifa07Net.IsOn(dataFolder);
     }
 
     /// <summary>Builds the net from the ISO and puts it in data7; throws with a message a player can read.</summary>
@@ -49,6 +50,7 @@ public static class PesNet
                               ?? throw new InvalidDataException($"{name} was not found in the FIFA 08 files.");
             files[name] = MakeNetFile(original, net);
         }
+        files[Fifa07Net.Marker] = null;  // the PES net replaces a FIFA 07 one
         WriteMod(dataFolder, files);
     }
 
@@ -273,7 +275,7 @@ public static class PesNet
         return output;
     }
 
-    static void WriteMod(string dataFolder, Dictionary<string, byte[]?> changes)
+    internal static void WriteMod(string dataFolder, Dictionary<string, byte[]?> changes)
     {
         string path = Path.Combine(dataFolder, BigArchive.ModArchive);
         var files = new List<(string, byte[])>();

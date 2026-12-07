@@ -81,6 +81,7 @@ public partial class GoalNetWindow : Window
         ("Bundesliga", new[] { 744, 250, 240, 240, 215, 165, 0 }),
         ("La Liga", new[] { 744, 250, 200, 190, 200, 140, -30 }),
         ("Classic Wembley", new[] { 744, 250, 240, 50, 100, 70, 0 }),
+        ("Retro 1950s", new[] { 744, 250, 210, 45, 90, 60, 0 }),
         ("World Cup 1994", new[] { 744, 250, 220, 90, 95, 65, 0 }),
         ("World Cup 2006", new[] { 744, 250, 300, 280, 240, 190, -30 }),
         ("World Cup 2010", new[] { 744, 250, 240, 225, 220, 160, -20 }),
@@ -89,9 +90,11 @@ public partial class GoalNetWindow : Window
         ("FIFA 98", new[] { 744, 250, 230, 30, 91, 61, 0 }),
         ("FIFA 2003", new[] { 744, 250, 225, 60, 91, 61, 0 }),
         ("FIFA 2005", new[] { 744, 250, 200, 110, 91, 61, 0 }),
+        ("FIFA 06 RTWC", new[] { 744, 250, 290, 285, 235, 185, -25 }),
         ("FIFA 07", new[] { 744, 250, 235, 205, 91, 61, 0 }),
         ("FIFA 14", new[] { 744, 250, 280, 270, 230, 180, -30 }),
         ("FIFA 23", new[] { 744, 250, 250, 245, 225, 170, -20 }),
+        ("PES 3", new[] { 744, 250, 160, 80, 85, 55, 0 }),
         ("PES 5", new[] { 744, 250, 230, 70, 95, 65, 0 }),
         ("PES 6", new[] { 744, 250, 290, 150, 100, 70, 0 }),
         ("PES 2013", new[] { 744, 250, 310, 300, 235, 200, -35 }),
@@ -435,9 +438,43 @@ public partial class GoalNetWindow : Window
 
     void ShowMesh()
     {
-        bool pes = PesNet.IsOn(dataFolder);
-        MeshStatus.Text = pes ? "Now: PES 6 hexagon net." : "Now: FIFA 08's own net.";
+        bool pes = PesNet.IsOn(dataFolder), fifa07 = Fifa07Net.IsOn(dataFolder);
+        MeshStatus.Text = pes ? "Now: PES 6 hexagon net." : fifa07 ? "Now: FIFA 07 net." : "Now: FIFA 08's own net.";
         PesNetButton.Content = pes ? "Back to FIFA 08's net" : "PES 6 hexagon net...";
+        Fifa07NetButton.Content = fifa07 ? "Back to FIFA 08's net" : "FIFA 07 net...";
+    }
+
+    /// <summary>Puts FIFA 07's net in (from the player's FIFA 07 disc image), or takes it out.</summary>
+    void OnFifa07Net(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            if (Fifa07Net.IsOn(dataFolder))
+            {
+                Fifa07Net.Remove(dataFolder);
+            }
+            else
+            {
+                var dialog = new Microsoft.Win32.OpenFileDialog
+                {
+                    Title = "Open your FIFA 07 (Xbox 360) disc image",
+                    Filter = "Xbox 360 disc image (*.iso)|*.iso|All files|*.*",
+                };
+                if (dialog.ShowDialog(this) != true)
+                    return;
+                Cursor = System.Windows.Input.Cursors.Wait;
+                Fifa07Net.Build(dialog.FileName, dataFolder);
+            }
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show(this, ex.Message, "FIFA 07 net", MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
+        finally
+        {
+            Cursor = null;
+            ShowMesh();
+        }
     }
 
     /// <summary>Puts PES 6's hexagon net in (from the player's PES 6 disc image), or takes it out.</summary>

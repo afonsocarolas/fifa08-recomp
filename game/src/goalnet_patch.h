@@ -20,6 +20,9 @@
 //   (centimetres, 0 = original)
 // Softness: --goalnet_iterations=1 (very soft) .. 3 (original) .. stiffer.
 
+#ifndef _WIN32
+#include <unistd.h>
+#endif
 #include <cmath>
 #include <cstdint>
 #include <cstring>
@@ -44,6 +47,20 @@ REXCVAR_DEFINE_INT32(goalnet_bounce, 0, "Game", "Goal net bounce in percent (how
 REXCVAR_DEFINE_INT32(goalnet_pole_back, 0, "Game", "Net support poles: distance behind the net bottom in cm (0 = original 61)");
 
 namespace fifa08::goalnet {
+
+// Makes a few bytes of the (read-only) game image writable or puts the old
+// access back. Linux and Android only accept whole pages (Windows rounds by
+// itself), so the range is widened to the pages around it.
+inline void ProtectBytes(void* at, size_t size, rex::memory::PageAccess access, rex::memory::PageAccess* old) {
+#ifdef _WIN32
+  const uintptr_t page = 4096;
+#else
+  const uintptr_t page = uintptr_t(sysconf(_SC_PAGESIZE));
+#endif
+  uintptr_t lo = uintptr_t(at) & ~(page - 1);
+  uintptr_t hi = (uintptr_t(at) + size + page - 1) & ~(page - 1);
+  rex::memory::Protect(reinterpret_cast<void*>(lo), hi - lo, access, old);
+}
 
 constexpr uint32_t kHeightAddr = 0x8206354C;
 constexpr uint32_t kWidthAddr = 0x82063550;
@@ -74,12 +91,12 @@ inline void Apply() {
     return;
   }
   rex::memory::PageAccess old;
-  rex::memory::Protect(h, 8, rex::memory::PageAccess::kReadWrite, &old);
+  ProtectBytes(h, 8, rex::memory::PageAccess::kReadWrite, &old);
   if (height > 0)
     StoreBE(h, height / kCmPerFoot);
   if (width > 0)
     StoreBE(w, width / kCmPerFoot);
-  rex::memory::Protect(h, 8, old);
+  ProtectBytes(h, 8, old, nullptr);
   REXLOG_INFO("goalnet: width {} cm, height {} cm", width > 0 ? width : 744, height > 0 ? height : 250);
 }
 

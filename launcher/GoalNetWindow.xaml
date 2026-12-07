@@ -74,9 +74,10 @@
         </ComboBox>
         <TextBlock Text="NET MESH" FontWeight="Bold" Foreground="{StaticResource Accent}" Margin="0,16,0,0"/>
         <TextBlock Style="{StaticResource Hint}" Margin="0,4,0,8" TextWrapping="Wrap"
-                   Text="The shape of the holes. PES 6's hexagon net is made from your own PES 6 (Xbox 360) disc image; nothing from PES is included."/>
+                   Text="The shape of the holes. PES 6's hexagon net and FIFA 07's net are made from your own Xbox 360 disc images; nothing from those games is included."/>
         <TextBlock x:Name="MeshStatus" Style="{StaticResource Hint}" Margin="0,0,0,6" TextWrapping="Wrap"/>
         <Button x:Name="PesNetButton" Content="PES 6 hexagon net..." Padding="10,4" Click="OnPesNet" Cursor="Hand"/>
+        <Button x:Name="Fifa07NetButton" Content="FIFA 07 net..." Padding="10,4" Margin="0,6,0,0" Click="OnFifa07Net" Cursor="Hand"/>
       </StackPanel>
       </ScrollViewer>
     </Grid>

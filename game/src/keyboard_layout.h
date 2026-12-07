@@ -9,6 +9,13 @@
 // Only flags still at their compiled-in default are changed, so the config
 // file (fifa08.toml) and command-line flags win. --fifa_keyboard=false turns
 // it off.
+//
+// The F4 menu's "Save to config" only writes settings that differ from the
+// SDK's own defaults. So a key the player set back to an SDK default (or
+// mnk_mode turned off) was missing from the file, and the next start put the
+// WASD key back. The layout is therefore applied only until the player has
+// saved once: Apply() sets fifa_keyboard_layout = 1, which gets saved with
+// the rest, and a config that has it keeps exactly what the player chose.
 
 #ifndef _WIN32
 namespace fifa08::keyboard {
@@ -23,11 +30,17 @@ inline void Apply() {}
 #include <rex/logging.h>
 
 REXCVAR_DEFINE_BOOL(fifa_keyboard, true, "Input", "Play with the keyboard (WASD layout for FIFA)");
+REXCVAR_DEFINE_INT32(fifa_keyboard_layout, 0, "Input",
+                     "Set when the WASD layout is in use; once saved, the saved keys are kept as they are");
 
 namespace fifa08::keyboard {
 
 inline void Apply() {
   if (!REXCVAR_GET(fifa_keyboard)) return;
+  if (rex::cvar::GetFlagSource("fifa_keyboard_layout") != rex::cvar::Source::kDefault) {
+    REXLOG_INFO("Keyboard: keeping the keys saved in the config");
+    return;
+  }
   static constexpr std::pair<std::string_view, std::string_view> kLayout[] = {
       {"mnk_mode", "true"},
       // Shift (sprint) must not stop W/A/S/D, and Shift/Ctrl are bound alone.
@@ -62,6 +75,7 @@ inline void Apply() {
     if (rex::cvar::GetFlagSource(name) != rex::cvar::Source::kDefault) continue;
     if (rex::cvar::SetFlagByName(name, value)) ++changed;
   }
+  rex::cvar::SetFlagByName("fifa_keyboard_layout", "1");
   REXLOG_INFO("Keyboard layout (WASD) applied to {} input settings", changed);
 }
 

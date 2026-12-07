@@ -45,6 +45,7 @@
 #include <rex/ppc/func.h>
 #include <rex/system/kernel_state.h>
 
+#include "goalnet_patch.h"
 #include "net_anim.h"
 #include "posts_patch.h"
 
@@ -93,9 +94,9 @@ inline void PatchConstant(uint32_t addr, float expect, float value, const char* 
     return;
   }
   rex::memory::PageAccess old;
-  rex::memory::Protect(p, 4, rex::memory::PageAccess::kReadWrite, &old);
+  fifa08::goalnet::ProtectBytes(p, 4, rex::memory::PageAccess::kReadWrite, &old);
   Store(p, value);
-  rex::memory::Protect(p, 4, old);
+  fifa08::goalnet::ProtectBytes(p, 4, old, nullptr);
   REXLOG_INFO("ball: {} {} -> {}", what, expect, value);
 }
 

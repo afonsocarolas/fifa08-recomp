@@ -112,9 +112,9 @@ inline void PaintBlock(uint8_t* p, const Rgb& t) {
 inline int Scan(const Rgb& t) {
   auto* memory = REX_KERNEL_MEMORY();
   int painted = 0;
-  // Physical memory (the container was found in the 0xE0000000 view; the
-  // views overlap, but a painted copy no longer matches).
-  for (uint64_t addr = 0xA0000000; addr < 0x100000000;) {
+  // The 0xE0000000 view covers all physical memory once (0xA0000000 and
+  // 0xC0000000 are the same memory again), so one view is enough.
+  for (uint64_t addr = 0xE0000000; addr < 0x100000000;) {
     auto* heap = memory->LookupHeap(uint32_t(addr));
     rex::memory::HeapAllocationInfo info = {};
     if (!heap || !heap->QueryRegionInfo(uint32_t(addr), &info) || !info.region_size) {
