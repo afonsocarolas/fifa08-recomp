@@ -18,6 +18,7 @@ REXCVAR_DEFINE_STRING(gpu_backend, "", "GPU", "Backend inside the GPU plugin: d3
 #include "trail_overlay.h"
 #include "goalnet_patch.h"
 #include "keyboard_layout.h"
+#include "meme_speech.h"
 #include "mod_archive.h"
 #include "rdoc_capture.h"
 #include "touch_controls.h"
@@ -50,6 +51,7 @@ class Fifa08App : public rex::ReXApp {
     fifa08::ball::PatchNetConstant();
   }
   void OnPostSetup() override {
+    fifa08::speech::Apply(runtime()->file_system());
     fifa08::StartTimedRenderDocCaptures();
     fifa08::watch::Start();
     fifa08::crash_trace::Start();

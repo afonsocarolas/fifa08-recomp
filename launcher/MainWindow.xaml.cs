@@ -58,7 +58,9 @@ public partial class MainWindow : Window
         for (int i = 0; i < RefereeKit.Colors.Length; i++)
             RefereeBox.Items.Add(new ComboBoxItem { Content = RefereeKit.Colors[i].name, Tag = i });
         SelectByTag(RefereeBox, settings.RefereeColor);
-        SelectByTag(AdBox, settings.AdPicture == AdBoards.Christmas ? 2 : settings.AdPicture == AdBoards.Games ? 3 : settings.AdPicture.Length > 0 ? 1 : 0);
+        SelectByTag(AdBox, settings.AdPicture == AdBoards.Christmas ? 2 : settings.AdPicture == AdBoards.Games ? 3 :
+                           settings.AdPicture == AdBoards.AnimBall ? 4 : AdBoards.IsAnimated(settings.AdPicture) ? 5 :
+                           settings.AdPicture.Length > 0 ? 1 : 0);
         for (int i = 0; i < Scoreboard.Colors.Length; i++)
             ScoreColorBox.Items.Add(new ComboBoxItem { Content = Scoreboard.Colors[i].name, Tag = i });
         SelectByTag(ScoreColorBox, settings.ScoreColor);
@@ -89,6 +91,7 @@ public partial class MainWindow : Window
         SelectByTag(GravityBox, settings.Gravity);
         SelectByTag(GameSpeedBox, settings.GameSpeed);
         SelectByTag(CrowdBox, settings.Crowd);
+        SelectByTag(CommentaryBox, settings.Commentary);
         var (_, fansData) = FindGame();
         SelectByTag(FansBox, fansData != null && CrowdLook.IsOn(fansData) ? 1 : 0);
         loaded = true;
@@ -140,6 +143,7 @@ public partial class MainWindow : Window
         settings.Gravity = int.Parse((GravityBox.SelectedItem as ComboBoxItem)?.Tag as string ?? "0");
         settings.GameSpeed = int.Parse((GameSpeedBox.SelectedItem as ComboBoxItem)?.Tag as string ?? "0");
         settings.Crowd = int.Parse((CrowdBox.SelectedItem as ComboBoxItem)?.Tag as string ?? "0");
+        settings.Commentary = int.Parse((CommentaryBox.SelectedItem as ComboBoxItem)?.Tag as string ?? "0");
         settings.PitchTheme = int.Parse((PitchBox.SelectedItem as ComboBoxItem)?.Tag as string ?? "0");
         settings.Save();
     }
@@ -192,6 +196,47 @@ public partial class MainWindow : Window
     /// The PES 6 crowd is made from the player's own PES 6 ISO, once, on this
     /// PC (game files folder\pes_local). Nothing of PES 6 comes with the launcher.
     /// </summary>
+    /// <summary>Meme goal commentary: made once from the player's Bomba Patch (PS2) ISO.</summary>
+    async void OnCommentaryChosen(object sender, SelectionChangedEventArgs e)
+    {
+        if (!loaded || (CommentaryBox.SelectedItem as ComboBoxItem)?.Tag as string != "1")
+            return;
+        var (_, data) = FindGame();
+        if (data == null || MemeCommentary.IsReady(data))
+            return;
+        var dialog = new Microsoft.Win32.OpenFileDialog
+        {
+            Title = "Open your Bomba Patch (PS2) disc image",
+            Filter = "PS2 disc image (*.iso)|*.iso|All files|*.*",
+        };
+        if (dialog.ShowDialog(this) != true)
+        {
+            SelectByTag(CommentaryBox, 0);
+            return;
+        }
+        string iso = dialog.FileName;
+        try
+        {
+            IsEnabled = false;
+            Cursor = System.Windows.Input.Cursors.Wait;
+            StatusText.Text = "Making the meme commentary (about a minute)...";
+            await System.Threading.Tasks.Task.Run(() => MemeCommentary.Build(iso, data));
+            StatusText.Text = "Meme commentary ready. Press Play and score a goal!";
+        }
+        catch (Exception ex)
+        {
+            MemeCommentary.Remove(data);
+            MessageBox.Show(this, ex.Message, "Could not make the meme commentary", MessageBoxButton.OK,
+                            MessageBoxImage.Warning);
+            SelectByTag(CommentaryBox, 0);
+        }
+        finally
+        {
+            Cursor = null;
+            IsEnabled = true;
+        }
+    }
+
     void OnCrowdChosen(object sender, SelectionChangedEventArgs e)
     {
         string? tag = (CrowdBox.SelectedItem as ComboBoxItem)?.Tag as string;
@@ -442,19 +487,21 @@ public partial class MainWindow : Window
         if (!loaded)
             return;
         string tag = (AdBox.SelectedItem as ComboBoxItem)?.Tag as string ?? "0";
-        if (tag != "1")
+        if (tag != "1" && tag != "5")
         {
-            settings.AdPicture = tag == "2" ? AdBoards.Christmas : tag == "3" ? AdBoards.Games : "";
+            settings.AdPicture = tag == "2" ? AdBoards.Christmas : tag == "3" ? AdBoards.Games : tag == "4" ? AdBoards.AnimBall : "";
             return;
         }
+        bool gif = tag == "5";
         var dialog = new Microsoft.Win32.OpenFileDialog
         {
-            Title = "Choose a picture for the ad boards (wide pictures fit best)",
-            Filter = "Pictures|*.png;*.jpg;*.jpeg;*.bmp;*.gif|All files|*.*",
+            Title = gif ? "Choose a GIF for the ad boards (8 of its frames play in a loop)"
+                        : "Choose a picture for the ad boards (wide pictures fit best)",
+            Filter = gif ? "GIF animations|*.gif" : "Pictures|*.png;*.jpg;*.jpeg;*.bmp;*.gif|All files|*.*",
         };
         if (dialog.ShowDialog(this) == true)
-            settings.AdPicture = dialog.FileName;
-        else if (settings.AdPicture.Length == 0 || settings.AdPicture == AdBoards.Christmas || settings.AdPicture == AdBoards.Games)
+            settings.AdPicture = (gif ? AdBoards.AnimPrefix : "") + dialog.FileName;
+        else
         {
             settings.AdPicture = "";
             SelectByTag(AdBox, 0);

@@ -47,6 +47,7 @@ public sealed class LauncherSettings
     public int GoalSlowMo { get; set; } = 0;           // game speed percent for a few seconds after a goal, 0 = off
     public int Keepers { get; set; } = 0;              // 0 normal, 1 frozen, 2 wandering (Training mode+)
     public int Crowd { get; set; } = 0;                // 0 FIFA's crowd, 1 PES 6's (from the player's ISO), 2/3 FIFA 2005's (from the player's zip)
+    public int Commentary { get; set; } = 0;           // 0 FIFA's, 1 meme goal commentary (from the player's Bomba Patch ISO)
     public int PitchTheme { get; set; } = 0;           // 0 normal, 1 ice (slides too), 2 lava, 3 desert, 4 neon, 5 candy, 6 night sky, 7 retro, 8 beach, 9 futsal
     public int PitchThemeWritten { get; set; } = 0;    // the theme data7's grass texture is made for
     public int BallColor { get; set; } = 0;           // BallTexture.Colors index, 0 = original
@@ -182,6 +183,8 @@ public sealed class LauncherSettings
         }
         if (NetAnim is >= 1 and <= 4)
             args.Add($"--net_anim={NetAnim}");
+        if (AdBoards.IsAnimated(AdPicture))
+            args.Add("--ad_anim=8");
         if (GoalConfetti is >= 1 and <= 3)
             args.Add($"--goal_confetti={GoalConfetti}");
         if (GoalSlowMo is > 0 and < 100)
@@ -196,6 +199,11 @@ public sealed class LauncherSettings
             args.Add($"--crowd_pcm={PesCrowd.OutputPath(gameData)}");
         if (Crowd is 2 or 3 && File.Exists(FifaCrowd.OutputPath(gameData, Crowd == 3)))
             args.Add($"--crowd_pcm={FifaCrowd.OutputPath(gameData, Crowd == 3)}");
+        if (Commentary == 1 && MemeCommentary.IsReady(gameData))
+        {
+            args.Add($"--speech_dir={MemeCommentary.Folder(gameData)}");
+            args.Add($"--xma_marker_dir={MemeCommentary.ClipFolder(gameData)}");
+        }
         if (RetroSound > 0)
             args.Add($"--retro_sound={Math.Clamp(RetroSound, 1, 3)}");
         if (MenuMusic.Length > 0 && File.Exists(MenuMusic))

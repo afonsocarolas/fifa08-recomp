@@ -33,6 +33,7 @@ public static class BallTexture
         ("Christmas", 0, 0, 3),  // candy-cane red, white and green bands
         ("Tennis ball", 0, 0, 4),  // fuzzy yellow-green with a curving white seam
         ("Smiley face", 0, 0, 5),  // sunny yellow with a smiley face on each side
+        ("Space stars (USA '94 style)", 0, 0, 6),  // white with black three-fin swirls full of little stars
     };
 
     // RGB565 of the tennis ball's yellow-green (205, 228, 45).
@@ -44,6 +45,58 @@ public static class BallTexture
     const int SmileyColor = (255 * 31 / 255) << 11 | (214 * 63 / 255) << 5 | 0;
 
     static bool IsSmiley(int color) => color >= 0 && color < Colors.Length && Colors[color] is (_, 0, 0, 5);
+
+    // RGB565 of the 1994-style ball seen from far away: white with a little grey from the swirls (205, 205, 210).
+    const int QuestraColor = (205 * 31 / 255) << 11 | (205 * 63 / 255) << 5 | (210 * 31 / 255);
+
+    static bool IsQuestra(int color) => color >= 0 && color < Colors.Length && Colors[color] is (_, 0, 0, 6);
+
+    /// <summary>
+    /// A 1994-style ball, 512 x 512 (our own drawing, no logos): white with
+    /// small black three-fin swirls around a ring, sprinkled with little white
+    /// stars. Small motifs in a grid, like the smiley ball, so the ball's
+    /// panels don't cut them up.
+    /// </summary>
+    static System.Windows.Media.Imaging.BitmapSource QuestraPicture()
+    {
+        const int Size = 512, Cell = 128;
+        const double Scale = Cell * 0.47;
+        var random = new Random(1994);
+        var stars = new (double x, double y, int size)[40];
+        for (int i = 0; i < stars.Length; i++)
+            stars[i] = (random.NextDouble() * 2 - 1, random.NextDouble() * 2 - 1, random.Next(3) == 0 ? 2 : 1);
+        var px = new byte[Size * Size * 4];
+        for (int y = 0; y < Size; y++)
+            for (int x = 0; x < Size; x++)
+            {
+                int row = y / Cell;
+                int sx = (x + (row % 2) * Cell / 2) % Size;
+                double cx = (sx % Cell - Cell / 2.0) / Scale, cy = (y % Cell - Cell / 2.0) / Scale;
+                double r = Math.Sqrt(cx * cx + cy * cy), turn = Math.Atan2(cy, cx) - 0.9 * r;
+                bool fin = r > 0.30 && r < 1.0 && Math.Cos(3 * turn) > 0.05 + 0.9 * Math.Pow(r - 0.3, 1.5);
+                bool ring = r > 0.22 && r < 0.28;
+                (byte r, byte g, byte b) c = (250, 250, 250);
+                if (fin || ring)
+                {
+                    c = (18, 18, 22);
+                    foreach (var (stx, sty, size) in stars)
+                    {
+                        double dx = Math.Abs(cx - stx) * Scale, dy = Math.Abs(cy - sty) * Scale;
+                        if ((dx < size + 0.5 && dy < 0.6) || (dy < size + 0.5 && dx < 0.6))
+                        {
+                            c = (225, 228, 240);
+                            break;
+                        }
+                    }
+                }
+                int o = (y * Size + x) * 4;
+                px[o] = c.b; px[o + 1] = c.g; px[o + 2] = c.r; px[o + 3] = 255;
+            }
+        var bmp = System.Windows.Media.Imaging.BitmapSource.Create(Size, Size, 96, 96,
+            System.Windows.Media.PixelFormats.Bgra32, null, px, Size * 4);
+        bmp.Freeze();
+        return bmp;
+    }
 
     /// <summary>
     /// A smiley face ball, 512 x 512: sunny yellow covered in small smiley
@@ -296,13 +349,15 @@ public static class BallTexture
             foreach (var e in BigArchive.Entries(path))
                 if (!IsBall(e.Name))
                     files.Add((e.Name, BigArchive.Read(path, e)));
-        if (IsPicture(color) || IsTennis(color) || IsSmiley(color))
+        if (IsPicture(color) || IsTennis(color) || IsSmiley(color) || IsQuestra(color))
         {
             System.Windows.Media.Imaging.BitmapSource picture;
             if (IsTennis(color))
                 picture = TennisPicture();
             else if (IsSmiley(color))
                 picture = SmileyPicture();
+            else if (IsQuestra(color))
+                picture = QuestraPicture();
             else
             {
                 if (!File.Exists(picturePath))
@@ -327,7 +382,12 @@ public static class BallTexture
                         Recolor(data, _ => TennisColor);
                     else if (IsSmiley(color))
                         Recolor(data, _ => SmileyColor);
-                    files.Add((name, NetTexture.Encode(data, picture, 512 * 512 / 2 + 256 * 256 / 2)));
+                    else if (IsQuestra(color))
+                        Recolor(data, _ => QuestraColor);
+                    // The 1994-style ball also draws its 128 and 64 pixel levels (each
+                    // padded to 32 x 32 blocks), so its swirls still show from afar.
+                    int levels = 512 * 512 / 2 + 256 * 256 / 2 + (IsQuestra(color) ? 2 * 32 * 32 * 8 : 0);
+                    files.Add((name, NetTexture.Encode(data, picture, levels)));
                 }
                 catch (InvalidDataException)
                 {

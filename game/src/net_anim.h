@@ -26,6 +26,7 @@
 #include <vector>
 
 #include <rex/cvar.h>
+#include <rex/filesystem.h>
 #include <rex/logging.h>
 #include <rex/memory/utils.h>
 #include <rex/system/kernel_state.h>
@@ -86,31 +87,37 @@ inline std::vector<uint8_t> Unpack(const std::vector<uint8_t>& d) {
 /// archive (data7) first, then data1-6.
 inline std::vector<uint8_t> ReadGameFile(const std::string& name) {
   for (const char* arc : {"data7.big", "data1.big", "data2.big", "data3.big", "data4.big", "data5.big", "data6.big"}) {
-    std::ifstream f(fifa08::mods::DataRoot() / arc, std::ios::binary);
+    // rex::filesystem::OpenFile also reaches a USB drive on the Xbox.
+    FILE* f = rex::filesystem::OpenFile(fifa08::mods::DataRoot() / arc, "rb");
     if (!f)
       continue;
-    auto be32 = [&f] {
+    struct Closer {
+      FILE* f;
+      ~Closer() { std::fclose(f); }
+    } closer{f};
+    bool ok = true;
+    auto be32 = [&] {
       uint8_t b[4] = {};
-      f.read(reinterpret_cast<char*>(b), 4);
+      ok = ok && std::fread(b, 1, 4, f) == 4;
       return uint32_t(b[0]) << 24 | uint32_t(b[1]) << 16 | uint32_t(b[2]) << 8 | b[3];
     };
     char magic[4] = {};
-    f.read(magic, 4);
-    if (std::memcmp(magic, "BIG4", 4) != 0 && std::memcmp(magic, "BIGF", 4) != 0)
+    if (std::fread(magic, 1, 4, f) != 4 ||
+        (std::memcmp(magic, "BIG4", 4) != 0 && std::memcmp(magic, "BIGF", 4) != 0))
       continue;
     be32();
     uint32_t count = be32();
     be32();
-    for (uint32_t i = 0; i < count && f; i++) {
+    for (uint32_t i = 0; i < count && ok; i++) {
       uint32_t offset = be32(), size = be32();
       std::string entry;
-      std::getline(f, entry, '\0');
+      for (int c; (c = std::fgetc(f)) > 0;)
+        entry += char(c);
       if (entry != name)
         continue;
       std::vector<uint8_t> data(size);
-      f.seekg(offset);
-      f.read(reinterpret_cast<char*>(data.data()), size);
-      return f ? Unpack(data) : std::vector<uint8_t>{};
+      ok = rex::filesystem::Seek(f, offset, SEEK_SET) && std::fread(data.data(), 1, size, f) == size;
+      return ok ? Unpack(data) : std::vector<uint8_t>{};
     }
   }
   return {};

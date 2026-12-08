@@ -109,6 +109,90 @@ public static class AdBoards
         return target;
     }
 
+    /// <summary>Animated boards: "anim:ball" (drawn here) or "anim:" + a GIF. The 8 strips are the
+    /// frames of a flip-book that the game plays (--ad_anim).</summary>
+    public const string AnimPrefix = "anim:";
+    public const string AnimBall = AnimPrefix + "ball";
+
+    public static bool IsAnimated(string picture) => picture.StartsWith(AnimPrefix, StringComparison.Ordinal);
+
+    static bool IsBuiltIn(string picture) => picture == Christmas || picture == Games || picture == AnimBall;
+
+    /// <summary>8 frames of footballs bouncing along under "FIFA 08 RECOMP".</summary>
+    static BitmapSource BallBoard()
+    {
+        var visual = new DrawingVisual();
+        var face = new Typeface(new FontFamily("Arial Black"), FontStyles.Normal, FontWeights.Black, FontStretches.Normal);
+        var back = new SolidColorBrush(Color.FromRgb(15, 30, 70));
+        var gold = new SolidColorBrush(Color.FromRgb(255, 210, 80));
+        var outline = new Pen(Brushes.Black, 1.5);
+        using (var dc = visual.RenderOpen())
+            for (int k = 0; k < 8; k++)
+            {
+                double top = k * 64;
+                dc.DrawRectangle(back, null, new Rect(0, top, 512, 64));
+                dc.PushClip(new RectangleGeometry(new Rect(0, top, 512, 64)));
+                // 5 balls 128 px apart moving 16 px a frame: after 8 frames it loops.
+                double bounce = Math.Sin(Math.PI * k / 8);
+                for (int b = -1; b < 4; b++)
+                {
+                    var c = new Point(b * 128 + k * 16 + 40, top + 50 - 34 * bounce);
+                    dc.DrawEllipse(Brushes.White, outline, c, 11, 11);
+                    double a = k * Math.PI / 4;  // rolling
+                    dc.DrawEllipse(Brushes.Black, null, new Point(c.X + 5 * Math.Cos(a), c.Y + 5 * Math.Sin(a)), 4, 4);
+                    dc.DrawEllipse(Brushes.Black, null, new Point(c.X - 5 * Math.Cos(a), c.Y - 5 * Math.Sin(a)), 3, 3);
+                }
+                dc.Pop();
+                var ft = new FormattedText("FIFA 08 RECOMP", System.Globalization.CultureInfo.InvariantCulture,
+                                           FlowDirection.LeftToRight, face, 30, gold, 1.0);
+                dc.DrawGeometry(gold, new Pen(Brushes.Black, 2), ft.BuildGeometry(new Point((512 - ft.Width) / 2, top + 2)));
+            }
+        var target = new RenderTargetBitmap(512, 512, 96, 96, PixelFormats.Pbgra32);
+        target.Render(visual);
+        target.Freeze();
+        return target;
+    }
+
+    /// <summary>8 frames spread over the GIF, each frame drawn on the ones before it like a GIF player.</summary>
+    static BitmapSource GifBoard(string path)
+    {
+        var decoder = new GifBitmapDecoder(new Uri(path), BitmapCreateOptions.PreservePixelFormat, BitmapCacheOption.OnLoad);
+        int count = decoder.Frames.Count;
+        int width = decoder.Frames[0].PixelWidth, height = decoder.Frames[0].PixelHeight;
+        if (decoder.Metadata is BitmapMetadata meta)
+        {
+            if (meta.GetQuery("/logscrdesc/Width") is ushort w) width = w;
+            if (meta.GetQuery("/logscrdesc/Height") is ushort h) height = h;
+        }
+        var canvas = new RenderTargetBitmap(width, height, 96, 96, PixelFormats.Pbgra32);
+        var whole = new BitmapSource[count];
+        for (int i = 0; i < count; i++)
+        {
+            var frame = decoder.Frames[i];
+            double left = 0, top = 0;
+            if (frame.Metadata is BitmapMetadata fm)
+            {
+                if (fm.GetQuery("/imgdesc/Left") is ushort l) left = l;
+                if (fm.GetQuery("/imgdesc/Top") is ushort t) top = t;
+            }
+            var v = new DrawingVisual();
+            using (var dc = v.RenderOpen())
+                dc.DrawImage(frame, new Rect(left, top, frame.PixelWidth, frame.PixelHeight));
+            canvas.Render(v);
+            var copy = new WriteableBitmap(canvas);
+            copy.Freeze();
+            whole[i] = copy;
+        }
+        var visual = new DrawingVisual();
+        using (var dc = visual.RenderOpen())
+            for (int k = 0; k < 8; k++)
+                dc.DrawImage(whole[k * count / 8], new Rect(0, k * 64, 512, 64));
+        var target = new RenderTargetBitmap(512, 512, 96, 96, PixelFormats.Pbgra32);
+        target.Render(visual);
+        target.Freeze();
+        return target;
+    }
+
     /// <summary>8 strips of the picture, 512 x 512.</summary>
     static BitmapSource Strips(string picturePath)
     {
@@ -116,6 +200,10 @@ public static class AdBoards
             return ChristmasBoard();
         if (picturePath == Games)
             return GamesBoard();
+        if (picturePath == AnimBall)
+            return BallBoard();
+        if (IsAnimated(picturePath))
+            return GifBoard(picturePath.Substring(AnimPrefix.Length));
         var picture = new BitmapImage();
         picture.BeginInit();
         picture.CacheOption = BitmapCacheOption.OnLoad;
@@ -150,7 +238,7 @@ public static class AdBoards
                     files.Add((e.Name, BigArchive.Read(path, e)));
         if (picturePath.Length > 0)
         {
-            if (picturePath != Christmas && picturePath != Games && !File.Exists(picturePath))
+            if (!IsBuiltIn(picturePath) && !File.Exists(IsAnimated(picturePath) ? picturePath.Substring(AnimPrefix.Length) : picturePath))
                 throw new FileNotFoundException("The ad board picture was not found: " + picturePath);
             var strips = Strips(picturePath);
             var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);

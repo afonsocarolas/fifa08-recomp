@@ -46,6 +46,7 @@
 #include <rex/system/kernel_state.h>
 
 #include "goalnet_patch.h"
+#include "ad_anim.h"
 #include "net_anim.h"
 #include "posts_patch.h"
 
@@ -227,6 +228,7 @@ inline void IceScan() {
 inline void StartIceWatch() {
   fifa08::posts::Start();  // goal post colour, same kind of memory watch
   fifa08::netanim::Start();  // animated goal net
+  fifa08::adanim::Start();  // animated ad boards
   if (!PitchTheme())
     return;
   std::thread([] {

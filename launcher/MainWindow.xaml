@@ -359,6 +359,19 @@
                 <ColumnDefinition Width="80"/>
                 <ColumnDefinition/>
               </Grid.ColumnDefinitions>
+              <TextBlock Text="Commentary" VerticalAlignment="Center"/>
+              <ComboBox x:Name="CommentaryBox" Grid.Column="1" HorizontalAlignment="Left" MinWidth="140"
+                        SelectionChanged="OnCommentaryChosen"
+                        ToolTip="Goal shouts from your own Bomba Patch (PS2) disc image. Made once on your PC.">
+                <ComboBoxItem Content="FIFA (original)" Tag="0"/>
+                <ComboBoxItem Content="Meme goals (from your Bomba Patch ISO)" Tag="1"/>
+              </ComboBox>
+            </Grid>
+            <Grid Margin="0,8,0,0">
+              <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="80"/>
+                <ColumnDefinition/>
+              </Grid.ColumnDefinitions>
               <TextBlock Text="Fans" VerticalAlignment="Center"/>
               <ComboBox x:Name="FansBox" Grid.Column="1" HorizontalAlignment="Left" MinWidth="140"
                         SelectionChanged="OnFansChosen"
@@ -378,6 +391,8 @@
                 <ComboBoxItem Content="My picture..." Tag="1"/>
                 <ComboBoxItem Content="Christmas" Tag="2"/>
                 <ComboBoxItem Content="Olympic games" Tag="3"/>
+                <ComboBoxItem Content="Animated: bouncing balls" Tag="4"/>
+                <ComboBoxItem Content="Animated: my GIF..." Tag="5"/>
               </ComboBox>
             </Grid>
           </StackPanel>

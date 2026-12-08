@@ -19,6 +19,7 @@
 #include <unordered_set>
 #include <vector>
 
+#include <rex/filesystem.h>
 #include <rex/logging.h>
 #include <rex/ppc/context.h>
 #include <rex/ppc/func.h>
@@ -38,10 +39,15 @@ inline const std::unordered_set<uint64_t>& ModHashes() {
   static std::unordered_set<uint64_t> hashes;
   static std::once_flag once;
   std::call_once(once, [] {
-    std::ifstream f(DataRoot() / "data7.bh", std::ios::binary);
+    // rex::filesystem::OpenFile also reaches a USB drive on the Xbox.
+    FILE* f = rex::filesystem::OpenFile(DataRoot() / "data7.bh", "rb");
     if (!f)
       return;
-    std::vector<uint8_t> d((std::istreambuf_iterator<char>(f)), std::istreambuf_iterator<char>());
+    std::vector<uint8_t> d;
+    uint8_t buf[65536];
+    for (size_t n; (n = std::fread(buf, 1, sizeof(buf), f)) > 0;)
+      d.insert(d.end(), buf, buf + n);
+    std::fclose(f);
     auto be32 = [&](size_t at) {
       return uint32_t(d[at]) << 24 | uint32_t(d[at + 1]) << 16 | uint32_t(d[at + 2]) << 8 | d[at + 3];
     };
