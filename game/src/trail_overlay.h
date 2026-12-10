@@ -39,12 +39,18 @@
 #include "ball_patch.h"
 #include "camera_patch.h"
 #include "confetti_overlay.h"
+#include "sunset_overlay.h"
+#include "bonk_overlay.h"
+#include "chicken_overlay.h"
+#include "motm_overlay.h"
 
 REXCVAR_DEFINE_INT32(ball_trail, 0, "Game", "Ball trail: 0 off, 1 fire, 2 rainbow, 3 ice, 4 gold");
 REXCVAR_DEFINE_INT32(ball_glow, 0, "Game",
                      "Ball glow: 0 off, 1 white, 2 neon blue, 3 neon green, 4 fire, 5 gold, 6 rainbow, 7 pulsating, 8 custom");
 REXCVAR_DEFINE_INT32(ball_glow_color, 0xFF30C8, "Game", "Ball glow custom colour (0xRRGGBB), for --ball_glow=8");
 REXCVAR_DEFINE_INT32(ball_glow_strength, 100, "Game", "Ball glow strength in percent (0-200)");
+REXCVAR_DEFINE_BOOL(ball_sparkles, false, "Game", "Ball sparkles: little stars fly off the ball after a really hard shot");
+REXCVAR_DEFINE_BOOL(power_shot, false, "Game", "Power shot look: the ball catches fire after a really hard shot, with POWER SHOT! on the screen");
 
 namespace fifa08::trail {
 
@@ -123,9 +129,10 @@ class Overlay final : public rex::ui::ImGuiDialog {
  protected:
   void OnDraw(ImGuiIO& io) override {
     int style = REXCVAR_GET(ball_trail), glow = REXCVAR_GET(ball_glow);
+    bool sparkles = REXCVAR_GET(ball_sparkles), power = REXCVAR_GET(power_shot);
     uint32_t at = BallMatrix().load();
     const float w = io.DisplaySize.x, h = io.DisplaySize.y;
-    if ((style <= 0 && glow <= 0) || !at || w <= 0 || h <= 0)
+    if ((style <= 0 && glow <= 0 && !sparkles && !power) || !at || w <= 0 || h <= 0)
       return;
     if (!REX_KERNEL_STATE())
       return;
@@ -136,6 +143,7 @@ class Overlay final : public rex::ui::ImGuiDialog {
     if (!LooksLikeBall(m, Scale())) {
       BallMatrix() = 0;  // gone (new match): the finder looks again
       points_.clear();
+      sparks_.clear();
       return;
     }
     double now = std::chrono::duration<double>(std::chrono::steady_clock::now().time_since_epoch()).count();
@@ -158,6 +166,7 @@ class Overlay final : public rex::ui::ImGuiDialog {
     }
     if (cam.tx <= 0)
       return;
+    last_ty_ = cam.ty;
     // The game's picture keeps its shape in the window (black bars when the
     // window is a different shape): draw inside that picture.
     float aspect = cam.tx / cam.ty, gw = w, gh = h, gx = 0, gy = 0;
@@ -194,6 +203,10 @@ class Overlay final : public rex::ui::ImGuiDialog {
         DrawGlow(dl, glow, now, c, r);
       }
     }
+    if (power)
+      DrawPowerShot(dl, now, ball, w, h, gh, project);
+    if (sparkles)
+      DrawSparkles(dl, now, ball, gh, project);
   }
 
  private:
@@ -288,12 +301,154 @@ class Overlay final : public rex::ui::ImGuiDialog {
     dl->AddCircle(c, r, a(200.0f), 48, std::max(1.5f, r * 0.18f));
   }
 
+  // ---- Sparkles: after a really hard shot, little stars fly off the ball ----
+
+  struct Spark {
+    ImVec2 pos, vel;
+    double born;
+    float size, life, spin;
+    ImU32 rgb;
+  };
+
+  /// A really hard shot right now: the ball's speed over the last tenth of a
+  /// second is about 90 km/h or more (passes are slower; a jump is no shot).
+  bool HardShot(double now, const V& ball) const {
+    for (auto it = points_.rbegin(); it != points_.rend(); ++it)
+      if (now - it->t >= 0.1) {
+        float dx = ball.x - it->pos.x, dy = ball.y - it->pos.y, dz = ball.z - it->pos.z;
+        float speed = std::sqrt(dx * dx + dy * dy + dz * dz) / float(now - it->t);
+        return speed > 2500.0f && speed < 8000.0f;
+      }
+    return false;
+  }
+
+  // ---- Power shot: the ball on fire and POWER SHOT! for a moment ----
+
+  template <typename Project>
+  void DrawPowerShot(ImDrawList* dl, double now, const V& ball, float w, float h, float gh, Project& project) {
+    if (HardShot(now, ball)) {
+      if (now > power_until_ + 0.5)
+        power_start_ = now;  // a new shot: the words pop in again
+      power_until_ = now + 1.2;
+    }
+    if (now > power_until_)
+      return;
+    float left = float(power_until_ - now), fade = std::clamp(left / 0.4f, 0.0f, 1.0f);
+    // Flames along the ball's last quarter second, red at the tail, yellow at the ball.
+    std::vector<ImVec2> pts;
+    float vz = 1;
+    for (const Point& p : points_)
+      if (now - p.t < 0.25) {
+        ImVec2 sp;
+        if (project(p.pos, sp, vz))
+          pts.push_back(sp);
+      }
+    ImVec2 c;
+    if (!project(ball, c, vz))
+      return;
+    float r = std::max(3.0f, 10.0f * Scale() / (vz * LastTy()) * 0.5f * gh);
+    for (size_t i = 0; i < pts.size(); i++) {
+      float k = pts.size() > 1 ? float(i) / float(pts.size() - 1) : 1.0f;  // 0 tail, 1 ball
+      float flick = 0.8f + 0.2f * std::sin(float(now) * 40.0f + i * 1.7f);
+      float rr = r * (0.6f + 1.6f * k) * flick;
+      dl->AddCircleFilled(pts[i], rr * 1.5f, IM_COL32(255, int(60 + 80 * k), 0, uint32_t(50 * k * fade)), 16);
+      dl->AddCircleFilled(pts[i], rr, IM_COL32(255, int(90 + 140 * k), int(20 + 60 * k), uint32_t(150 * k * fade)), 16);
+    }
+    // Fire around the ball: tongues that lick backwards, and a hot core.
+    for (int i = 0; i < 10; i++) {
+      float ang = i * 0.628f + float(now) * 3.0f, len = r * (1.6f + 0.6f * std::sin(float(now) * 23.0f + i * 2.1f));
+      ImVec2 tip(c.x + std::cos(ang) * len, c.y + std::sin(ang) * len - r * 0.6f);
+      ImVec2 b1(c.x + std::cos(ang + 0.5f) * r, c.y + std::sin(ang + 0.5f) * r);
+      ImVec2 b2(c.x + std::cos(ang - 0.5f) * r, c.y + std::sin(ang - 0.5f) * r);
+      dl->AddTriangleFilled(tip, b1, b2, IM_COL32(255, 120 + (i % 3) * 40, 0, uint32_t(170 * fade)));
+    }
+    dl->AddCircleFilled(c, r * 1.25f, IM_COL32(255, 200, 40, uint32_t(120 * fade)), 24);
+    dl->AddCircle(c, r * 1.05f, IM_COL32(255, 250, 200, uint32_t(220 * fade)), 24, std::max(1.5f, r * 0.25f));
+
+    // POWER SHOT! across the top, popping in, fire coloured with a dark edge.
+    float t = float(now - power_start_);
+    float pop = std::min(t / 0.15f, 1.0f), size = h * 0.085f * (0.6f + 0.4f * pop + 0.15f * std::sin(pop * 3.1416f));
+    ImFont* font = ImGui::GetFont();
+    const char* text = "POWER SHOT!";
+    ImVec2 ts = font->CalcTextSizeA(size, FLT_MAX, 0, text);
+    float x = (w - ts.x) * 0.5f + std::sin(float(now) * 50.0f) * h * 0.003f * (1.0f - pop), y = h * 0.14f;
+    uint32_t a = uint32_t(255 * fade);
+    float o = std::max(2.0f, size * 0.06f);
+    for (int k = 0; k < 8; k++) {
+      float ang = k * 0.785f;
+      dl->AddText(font, size, ImVec2(x + std::cos(ang) * o, y + std::sin(ang) * o), IM_COL32(60, 10, 0, a), text);
+    }
+    // Two layers: orange, then yellow on the top half (a fire gradient).
+    dl->AddText(font, size, ImVec2(x, y), IM_COL32(255, 110, 10, a), text);
+    dl->PushClipRect(ImVec2(0, y), ImVec2(w, y + ts.y * 0.55f), true);
+    dl->AddText(font, size, ImVec2(x, y), IM_COL32(255, 230, 60, a), text);
+    dl->PopClipRect();
+  }
+
+  template <typename Project>
+  void DrawSparkles(ImDrawList* dl, double now, const V& ball, float gh, Project& project) {
+    if (HardShot(now, ball))
+      sparkle_until_ = now + 1.0;
+    ImVec2 c;
+    float vz;
+    if (now < sparkle_until_ && project(ball, c, vz)) {
+      static const ImU32 colours[] = {IM_COL32(255, 230, 120, 0), IM_COL32(255, 255, 255, 0),
+                                      IM_COL32(255, 200, 60, 0), IM_COL32(190, 230, 255, 0)};
+      float dt = std::clamp(float(now - last_spawn_), 0.0f, 0.05f);
+      spawn_ += dt * 90.0f;  // stars a second
+      for (; spawn_ >= 1.0f; spawn_ -= 1.0f) {
+        rng_ = rng_ * 1664525u + 1013904223u;
+        float a = (rng_ >> 8 & 1023) / 1023.0f * 6.2832f, r = 0.3f + (rng_ >> 18 & 63) / 63.0f;
+        Spark s;
+        s.pos = ImVec2(c.x + std::cos(a) * gh * 0.008f, c.y + std::sin(a) * gh * 0.008f);
+        s.vel = ImVec2(std::cos(a) * r * gh * 0.12f, std::sin(a) * r * gh * 0.12f - gh * 0.03f);
+        s.born = now;
+        s.size = gh * (0.007f + 0.008f * ((rng_ >> 4) & 15) / 15.0f);
+        s.life = 0.45f + 0.35f * ((rng_ >> 12) & 15) / 15.0f;
+        s.spin = ((rng_ >> 2) & 1) ? 3.0f : -3.0f;
+        s.rgb = colours[rng_ >> 28 & 3];
+        sparks_.push_back(s);
+      }
+    }
+    last_spawn_ = now;
+    while (!sparks_.empty() && now - sparks_.front().born > sparks_.front().life)
+      sparks_.pop_front();
+    for (const Spark& s : sparks_) {
+      float age = float(now - s.born), k = age / s.life;
+      ImVec2 p(s.pos.x + s.vel.x * age, s.pos.y + s.vel.y * age + gh * 0.05f * age * age);
+      float size = s.size * (1.0f - 0.6f * k), turn = s.spin * age;
+      ImU32 col = s.rgb | uint32_t(255 * (1.0f - k) * (1.0f - k)) << 24;
+      // A four-pointed star: two thin crossed diamonds, and a soft dot behind.
+      dl->AddCircleFilled(p, size * 0.6f, s.rgb | uint32_t(70 * (1.0f - k)) << 24, 12);
+      for (int arm = 0; arm < 2; arm++) {
+        float ang = turn + arm * 1.5708f, ca = std::cos(ang), sa = std::sin(ang);
+        ImVec2 tip1(p.x + ca * size, p.y + sa * size), tip2(p.x - ca * size, p.y - sa * size);
+        ImVec2 side1(p.x - sa * size * 0.18f, p.y + ca * size * 0.18f), side2(p.x + sa * size * 0.18f, p.y - ca * size * 0.18f);
+        dl->AddQuadFilled(tip1, side1, tip2, side2, col);
+      }
+    }
+  }
+
   std::deque<Point> points_;
+  std::deque<Spark> sparks_;
+  double sparkle_until_ = 0, last_spawn_ = 0, power_until_ = 0, power_start_ = 0;
+  float last_ty_ = 1;
+  float LastTy() const { return last_ty_; }
+  float spawn_ = 0;
+  uint32_t rng_ = 12345;
 };
 
 inline void Start(rex::ui::ImGuiDrawer* drawer) {
   fifa08::confetti::Start(drawer);  // the other overlay on the game
-  if ((REXCVAR_GET(ball_trail) <= 0 && REXCVAR_GET(ball_glow) <= 0) || !drawer)
+  fifa08::goaltext::Start(drawer);
+  fifa08::xperror::Start(drawer);
+  fifa08::sunset::Start(drawer);
+  fifa08::bonk::Start(drawer);
+  fifa08::chicken::Start(drawer);
+  fifa08::win95::Start(drawer);
+  fifa08::motm::Start(drawer);
+  if ((REXCVAR_GET(ball_trail) <= 0 && REXCVAR_GET(ball_glow) <= 0 && !REXCVAR_GET(ball_sparkles) &&
+       !REXCVAR_GET(power_shot)) || !drawer)
     return;
   new Overlay(drawer);  // owned by the drawer
   std::thread([] {

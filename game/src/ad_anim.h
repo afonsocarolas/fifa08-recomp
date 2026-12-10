@@ -11,6 +11,8 @@
 // Levels 0-4 (512 to 32 pixels wide) are redrawn; the small packed mips stay.
 
 #include <algorithm>
+#include <atomic>
+#include <random>
 #include <chrono>
 #include <cstdint>
 #include <cstring>
@@ -27,6 +29,8 @@
 #include "net_anim.h"
 
 REXCVAR_DEFINE_INT32(ad_anim, 0, "Game", "Animated ad boards: frames a second (0 off); the 8 strips are the frames");
+REXCVAR_DEFINE_INT32(ad_rotate, 0, "Game", "Dynamic ad boards: seconds between ad changes (0 off, -1 after every goal); each board moves on to another ad");
+REXCVAR_DEFINE_BOOL(ad_random, false, "Game", "Dynamic ad boards: jump to a random other ad instead of the next one");
 
 namespace fifa08::adanim {
 
@@ -68,7 +72,13 @@ inline std::vector<Board> LoadBoards() {
   return boards;
 }
 
-/// Frame k on all 8 strips.
+/// Frame k on all 8 strips. With rotate, strip s shows strip (s + k) % 8
+/// instead, so every board moves on to its next ad and boards stay different.
+inline bool g_rotate = false;
+inline std::atomic<uint32_t> g_goals{0};
+
+/// A goal went in (called from the goal confetti hook).
+inline void Goal() { g_goals++; }
 inline std::vector<uint8_t> Frame(const Board& board, uint32_t k) {
   std::vector<uint8_t> out = board.raw;
   static const uint32_t offsets[5] = {0, 0x20000, 0x28000, 0x2A000, 0x2C000};
@@ -80,7 +90,7 @@ inline std::vector<uint8_t> Frame(const Board& board, uint32_t k) {
       for (uint32_t r = 0; r < rows; r++)
         for (uint32_t x = 0; x < width; x++)
           std::memcpy(dst + fifa08::netanim::TiledOffset(x, strip * rows + r, width, 3),
-                      src + fifa08::netanim::TiledOffset(x, k * rows + r, width, 3), 8);
+                      src + fifa08::netanim::TiledOffset(x, ((g_rotate ? strip + k : k) % 8) * rows + r, width, 3), 8);
   }
   return out;
 }
@@ -134,10 +144,17 @@ inline void Scan(const std::vector<Board>& boards, std::vector<Live>& live, uint
 
 inline void Start() {
   int fps = REXCVAR_GET(ad_anim);
-  if (fps < 1)
+  int every = REXCVAR_GET(ad_rotate);
+  if (fps >= 1) {
+    fps = std::min(fps, 30);
+  } else if (every >= 1 || every == -1) {
+    g_rotate = true;
+    fps = 2;  // look twice a second
+  } else {
     return;
-  fps = std::min(fps, 30);
-  std::thread([fps] {
+  }
+  bool random = REXCVAR_GET(ad_random);
+  std::thread([fps, every, random] {
     std::this_thread::sleep_for(std::chrono::seconds(2));  // the kernel is set up after this starts
     std::vector<Board> boards = LoadBoards();
     if (boards.empty()) {
@@ -145,13 +162,27 @@ inline void Start() {
       return;
     }
     std::vector<Live> live;
+    std::mt19937 rng{std::random_device{}()};
+    uint32_t k = 0, last_step = 0;
     auto start = std::chrono::steady_clock::now();
     for (uint32_t tick = 0;; tick++) {
       std::this_thread::sleep_for(std::chrono::milliseconds(1000 / fps));
       if (!REX_KERNEL_STATE() || !REX_KERNEL_MEMORY())
         continue;
       double t = std::chrono::duration<double>(std::chrono::steady_clock::now() - start).count();
-      uint32_t k = uint32_t(t * fps) % 8;
+      bool new_k = !g_rotate;
+      if (!g_rotate) {
+        k = uint32_t(t * fps) % 8;
+      } else {
+        // How many changes so far: by the clock, or by the goals.
+        uint32_t step = every == -1 ? g_goals.load() : uint32_t(t / every);
+        if (step != last_step) {
+          last_step = step;
+          k = random ? (k + 1 + rng() % 7) % 8 : (k + 1) % 8;
+          new_k = true;
+          REXLOG_INFO("adanim: ads change ({})", k);
+        }
+      }
       auto* memory = REX_KERNEL_MEMORY();
       for (auto it = live.begin(); it != live.end();) {
         uint8_t* p = memory->TranslateVirtual<uint8_t*>(it->addr);
@@ -161,10 +192,12 @@ inline void Start() {
           it = live.erase(it);  // gone (freed or reloaded)
           continue;
         }
-        std::vector<uint8_t> frame = Frame(*it->board, k);
-        it->last.assign(frame.begin() + it->part.offset, frame.begin() + it->part.offset + n);
-        std::memcpy(p, it->last.data(), n);
-        Changed(it->addr, uint32_t(n));
+        if (new_k) {
+          std::vector<uint8_t> frame = Frame(*it->board, k);
+          it->last.assign(frame.begin() + it->part.offset, frame.begin() + it->part.offset + n);
+          std::memcpy(p, it->last.data(), n);
+          Changed(it->addr, uint32_t(n));
+        }
         ++it;
       }
       if (tick % uint32_t(fps * 2) == 0)

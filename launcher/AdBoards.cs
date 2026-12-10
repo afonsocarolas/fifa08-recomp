@@ -116,7 +116,79 @@ public static class AdBoards
 
     public static bool IsAnimated(string picture) => picture.StartsWith(AnimPrefix, StringComparison.Ordinal);
 
-    static bool IsBuiltIn(string picture) => picture == Christmas || picture == Games || picture == AnimBall;
+    static bool IsBuiltIn(string picture) => picture == Christmas || picture == Games || picture == AnimBall || IsSponsors(picture);
+
+    /// <summary>"sponsors:" + names split by commas: the player's own sponsors, one per strip.</summary>
+    public const string SponsorPrefix = "sponsors:";
+
+    public static bool IsSponsors(string picture) => picture.StartsWith(SponsorPrefix, StringComparison.Ordinal);
+
+    static readonly (Color back, Color fore)[] SponsorColors =
+    {
+        (Color.FromRgb(210, 22, 45), Colors.White),
+        (Color.FromRgb(15, 30, 70), Color.FromRgb(255, 210, 80)),
+        (Colors.White, Color.FromRgb(20, 90, 170)),
+        (Color.FromRgb(20, 110, 50), Colors.White),
+        (Color.FromRgb(255, 200, 40), Color.FromRgb(20, 20, 20)),
+        (Color.FromRgb(20, 20, 20), Colors.White),
+        (Color.FromRgb(240, 110, 20), Colors.White),
+        (Color.FromRgb(110, 40, 150), Colors.White),
+    };
+
+    /// <summary>The names typed in the launcher, one per strip (repeated to fill all 8).</summary>
+    static BitmapSource SponsorBoard(string picture)
+    {
+        var names = new List<string>();
+        foreach (var n in picture.Substring(SponsorPrefix.Length).Split(','))
+            if (n.Trim().Length > 0)
+                names.Add(n.Trim());
+        if (names.Count == 0)
+            names.Add("FIFA 08 RECOMP");
+        var visual = new DrawingVisual();
+        var face = new Typeface(new FontFamily("Arial Black"), FontStyles.Normal, FontWeights.Black, FontStretches.Normal);
+        using (var dc = visual.RenderOpen())
+            for (int i = 0; i < 8; i++)
+            {
+                var (back, fore) = SponsorColors[i % SponsorColors.Length];
+                dc.DrawRectangle(new SolidColorBrush(back), null, new Rect(0, i * 64, 512, 64));
+                var ft = new FormattedText(names[i % names.Count], System.Globalization.CultureInfo.CurrentCulture,
+                                           FlowDirection.LeftToRight, face, 40, new SolidColorBrush(fore), 1.0);
+                if (ft.Width > 480)
+                    ft.SetFontSize(40 * 480 / ft.Width);
+                dc.DrawText(ft, new Point((512 - ft.Width) / 2, i * 64 + (64 - ft.Height) / 2));
+            }
+        var target = new RenderTargetBitmap(512, 512, 96, 96, PixelFormats.Pbgra32);
+        target.Render(visual);
+        target.Freeze();
+        return target;
+    }
+
+    /// <summary>The whole board (8 ads) for the launcher's preview: the game's own one when the
+    /// picture is empty. Null if it can't be read.</summary>
+    public static BitmapSource? Preview(string? dataFolder, string picture)
+    {
+        try
+        {
+            if (picture.Length > 0)
+                return Strips(picture);
+            if (dataFolder == null)
+                return null;
+            for (int n = 0; n <= 6; n++)
+            {
+                string big = Path.Combine(dataFolder, $"data{n}.big");
+                if (!File.Exists(big))
+                    continue;
+                foreach (var e in BigArchive.Entries(big))
+                    if (IsAdBoard(e.Name))
+                        return NetTexture.Decode(BigArchive.Read(big, e));
+            }
+        }
+        catch (Exception)
+        {
+            // no preview
+        }
+        return null;
+    }
 
     /// <summary>8 frames of footballs bouncing along under "FIFA 08 RECOMP".</summary>
     static BitmapSource BallBoard()
@@ -202,6 +274,8 @@ public static class AdBoards
             return GamesBoard();
         if (picturePath == AnimBall)
             return BallBoard();
+        if (IsSponsors(picturePath))
+            return SponsorBoard(picturePath);
         if (IsAnimated(picturePath))
             return GifBoard(picturePath.Substring(AnimPrefix.Length));
         var picture = new BitmapImage();

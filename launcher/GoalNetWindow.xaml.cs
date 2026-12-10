@@ -432,6 +432,9 @@ public partial class GoalNetWindow : Window
         savedTexture = settings.NetTexture ?? "";
         ShowTextureChoice(savedTexture);
         AnimBox.SelectedIndex = settings.NetAnim is >= 0 and <= 4 ? settings.NetAnim : 0;
+        MovementBox.SelectedIndex = settings.NetMovement == 1 ? 1 : 0;
+        NetSoundBox.SelectedIndex = settings.NetSound is >= 0 and <= 3 ? settings.NetSound : 0;
+        NetWindBox.SelectedIndex = settings.NetWind is >= 0 and <= 2 ? settings.NetWind : 0;
         StatusText.Text = IsOriginal ? "The original net is used." : "Your saved net is used in every match.";
         ShowMesh();
     }
@@ -694,6 +697,9 @@ public partial class GoalNetWindow : Window
         }
         settings.NetTexture = texture;
         settings.NetAnim = Math.Max(0, AnimBox.SelectedIndex);
+        settings.NetMovement = Math.Max(0, MovementBox.SelectedIndex);
+        settings.NetSound = Math.Max(0, NetSoundBox.SelectedIndex);
+        settings.NetWind = Math.Max(0, NetWindBox.SelectedIndex);
         settings.NetSoftness = SelectedPasses == OriginalPasses ? 0 : SelectedPasses;
         (settings.NetTightness, settings.NetBounce) = SelectedStyle;
         settings.NetPesStyle = false;  // replaced by tightness and bounce

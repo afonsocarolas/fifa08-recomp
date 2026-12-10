@@ -252,6 +252,20 @@
                 <ComboBoxItem Content="Futsal (blue court)" Tag="9"/>
               </ComboBox>
             </Grid>
+            <Grid Margin="0,8,0,0">
+              <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="80"/>
+                <ColumnDefinition/>
+              </Grid.ColumnDefinitions>
+              <TextBlock Text="Mowing" VerticalAlignment="Center"/>
+              <ComboBox x:Name="MowBox" Grid.Column="1" HorizontalAlignment="Left" MinWidth="140"
+                        SelectionChanged="OnMowChosen"
+                        ToolTip="The light and dark stripes cut into the grass, in every stadium.">
+                <ComboBoxItem Content="Game's own" Tag="0"/>
+                <ComboBoxItem Content="Waves" Tag="1"/>
+                <ComboBoxItem Content="Spiral" Tag="2"/>
+              </ComboBox>
+            </Grid>
           </StackPanel>
         </Border>
       </StackPanel>
@@ -279,6 +293,20 @@
             </Grid>
             <TextBlock Style="{StaticResource Hint}"
                        Text="How the picture is stretched to your screen. FSR upscales with edge detection and sharpening; CAS only sharpens."/>
+            <Grid Margin="0,10,0,0">
+              <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="80"/>
+                <ColumnDefinition/>
+                <ColumnDefinition Width="44"/>
+              </Grid.ColumnDefinitions>
+              <TextBlock Text="Motion blur" VerticalAlignment="Center"/>
+              <Slider x:Name="MotionBlurSlider" Grid.Column="1" Minimum="0" Maximum="90"
+                      TickFrequency="10" IsSnapToTickEnabled="True" VerticalAlignment="Center"
+                      ValueChanged="OnMotionBlurChanged"/>
+              <TextBlock x:Name="MotionBlurText" Grid.Column="2" HorizontalAlignment="Right" VerticalAlignment="Center"/>
+            </Grid>
+            <TextBlock Style="{StaticResource Hint}"
+                       Text="Blends each frame with the last one, so fast moves look smoother. 0% is off. High values can make some people feel dizzy (DirectX 12 only)."/>
           </StackPanel>
         </Border>
 
@@ -372,6 +400,45 @@
                 <ColumnDefinition Width="80"/>
                 <ColumnDefinition/>
               </Grid.ColumnDefinitions>
+              <TextBlock Text="Whistle" VerticalAlignment="Center"/>
+              <ComboBox x:Name="WhistleBox" Grid.Column="1" HorizontalAlignment="Left" MinWidth="140"
+                        SelectionChanged="OnWhistleChosen"
+                        ToolTip="The referee blows your own sound (MP3, WAV...). Up to 5 seconds.">
+                <ComboBoxItem Content="FIFA (original)" Tag="0"/>
+                <ComboBoxItem Content="My sound..." Tag="1"/>
+              </ComboBox>
+            </Grid>
+            <Grid Margin="0,8,0,0">
+              <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="80"/>
+                <ColumnDefinition/>
+              </Grid.ColumnDefinitions>
+              <TextBlock Text="Menu sounds" VerticalAlignment="Center"/>
+              <ComboBox x:Name="MenuSoundsBox" Grid.Column="1" HorizontalAlignment="Left" MinWidth="140"
+                        SelectionChanged="OnMenuSoundsChosen"
+                        ToolTip="Your own menu sounds: first a short one for the clicks, then a longer one for select. Up to 2.5 seconds each.">
+                <ComboBoxItem Content="FIFA (original)" Tag="0"/>
+                <ComboBoxItem Content="My sounds..." Tag="1"/>
+              </ComboBox>
+            </Grid>
+            <Grid Margin="0,8,0,0">
+              <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="80"/>
+                <ColumnDefinition/>
+              </Grid.ColumnDefinitions>
+              <TextBlock Text="Goal cheer" VerticalAlignment="Center"/>
+              <ComboBox x:Name="CheerBox" Grid.Column="1" HorizontalAlignment="Left" MinWidth="140"
+                        SelectionChanged="OnCheerChosen"
+                        ToolTip="Your own sound after every goal (MP3, WAV...). Up to 15 seconds.">
+                <ComboBoxItem Content="FIFA (original)" Tag="0"/>
+                <ComboBoxItem Content="My sound..." Tag="1"/>
+              </ComboBox>
+            </Grid>
+            <Grid Margin="0,8,0,0">
+              <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="80"/>
+                <ColumnDefinition/>
+              </Grid.ColumnDefinitions>
               <TextBlock Text="Fans" VerticalAlignment="Center"/>
               <ComboBox x:Name="FansBox" Grid.Column="1" HorizontalAlignment="Left" MinWidth="140"
                         SelectionChanged="OnFansChosen"
@@ -393,8 +460,47 @@
                 <ComboBoxItem Content="Olympic games" Tag="3"/>
                 <ComboBoxItem Content="Animated: bouncing balls" Tag="4"/>
                 <ComboBoxItem Content="Animated: my GIF..." Tag="5"/>
+                <ComboBoxItem Content="My sponsors" Tag="6"/>
               </ComboBox>
             </Grid>
+            <Grid Margin="0,8,0,0">
+              <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="80"/>
+                <ColumnDefinition/>
+              </Grid.ColumnDefinitions>
+              <TextBlock Text="Ads change" VerticalAlignment="Center"/>
+              <StackPanel Grid.Column="1" Orientation="Horizontal">
+                <ComboBox x:Name="AdRotateBox" HorizontalAlignment="Left" MinWidth="140"
+                          ToolTip="Each ad board moves on to another ad during the match. Not used with the animated boards.">
+                  <ComboBoxItem Content="Off (original)" Tag="0"/>
+                  <ComboBoxItem Content="Every 15 seconds" Tag="15"/>
+                  <ComboBoxItem Content="Every 30 seconds" Tag="30"/>
+                  <ComboBoxItem Content="Every 60 seconds" Tag="60"/>
+                  <ComboBoxItem Content="After every goal" Tag="-1"/>
+                </ComboBox>
+                <ComboBox x:Name="AdOrderBox" Margin="8,0,0,0" MinWidth="100"
+                          ToolTip="Sequential: the next ad each time. Random: any other ad.">
+                  <ComboBoxItem Content="Sequential" Tag="0"/>
+                  <ComboBoxItem Content="Random" Tag="1"/>
+                </ComboBox>
+              </StackPanel>
+            </Grid>
+            <Grid x:Name="SponsorRow" Margin="0,8,0,0">
+              <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="80"/>
+                <ColumnDefinition/>
+              </Grid.ColumnDefinitions>
+              <TextBlock Text="Sponsors" VerticalAlignment="Center"/>
+              <TextBox x:Name="SponsorsBox" Grid.Column="1" MinWidth="240" HorizontalAlignment="Left"
+                       ToolTip="Your own sponsors, split by commas (up to 8). Pick &quot;My sponsors&quot; in Ad boards to use them."/>
+            </Grid>
+            <StackPanel Margin="80,8,0,0">
+              <Border BorderBrush="#40000000" BorderThickness="1" HorizontalAlignment="Left">
+                <Image x:Name="AdPreview" Width="320" Height="40" Stretch="Fill"/>
+              </Border>
+              <Button x:Name="AdNextButton" Content="&#x21BB; Preview next ad" HorizontalAlignment="Left"
+                      Margin="0,6,0,0" Padding="10,3" Click="OnAdNext"/>
+            </StackPanel>
           </StackPanel>
         </Border>
 
@@ -486,6 +592,111 @@
                 <ComboBoxItem Content="Colourful" Tag="1"/>
                 <ComboBoxItem Content="Gold" Tag="2"/>
                 <ComboBoxItem Content="Olympic colours" Tag="3"/>
+              </ComboBox>
+            </Grid>
+            <Grid Margin="0,8,0,0">
+              <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="110"/>
+                <ColumnDefinition/>
+              </Grid.ColumnDefinitions>
+              <TextBlock Text="Goal text" VerticalAlignment="Center"/>
+              <CheckBox x:Name="GoalTextBox" Grid.Column="1" Content="Big GOOOOL! on the screen" VerticalAlignment="Center"
+                        ToolTip="A big golden GOOOOL! bounces onto the screen after every goal."/>
+            </Grid>
+            <Grid Margin="0,8,0,0">
+              <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="110"/>
+                <ColumnDefinition/>
+              </Grid.ColumnDefinitions>
+              <TextBlock Text="Silly pop-up" VerticalAlignment="Center"/>
+              <CheckBox x:Name="XpErrorBox" Grid.Column="1" Content="Goalkeeper.exe has stopped working" VerticalAlignment="Center"
+                        ToolTip="A Windows XP style error box pops up after every goal and closes by itself."/>
+            </Grid>
+            <Grid Margin="0,8,0,0">
+              <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="110"/>
+                <ColumnDefinition/>
+              </Grid.ColumnDefinitions>
+              <TextBlock Text="Sunset match" VerticalAlignment="Center"/>
+              <CheckBox x:Name="SunsetBox" Grid.Column="1" Content="Soft golden evening glow" VerticalAlignment="Center"
+                        ToolTip="A calm, warm sunset tint over the match. Menus stay normal."/>
+            </Grid>
+            <Grid Margin="0,8,0,0">
+              <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="110"/>
+                <ColumnDefinition/>
+              </Grid.ColumnDefinitions>
+              <TextBlock Text="Post bonk" VerticalAlignment="Center"/>
+              <ComboBox x:Name="BonkBox" Grid.Column="1" HorizontalAlignment="Left" MinWidth="140"
+                        ToolTip="A cartoon BONK! sound and stars when the ball hits the post or the crossbar.">
+                <ComboBoxItem Content="Off" Tag="0"/>
+                <ComboBoxItem Content="Soft" Tag="1"/>
+                <ComboBoxItem Content="Normal" Tag="2"/>
+                <ComboBoxItem Content="Loud" Tag="3"/>
+              </ComboBox>
+            </Grid>
+            <Grid Margin="0,8,0,0">
+              <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="110"/>
+                <ColumnDefinition/>
+              </Grid.ColumnDefinitions>
+              <TextBlock Text="Rubber chicken" VerticalAlignment="Center"/>
+              <ComboBox x:Name="ChickenBox" Grid.Column="1" HorizontalAlignment="Left" MinWidth="140"
+                        ToolTip="A squeaky rubber chicken and a wobbly BAWK! when the keeper saves a shot.">
+                <ComboBoxItem Content="Off" Tag="0"/>
+                <ComboBoxItem Content="Soft" Tag="1"/>
+                <ComboBoxItem Content="Normal" Tag="2"/>
+                <ComboBoxItem Content="Loud" Tag="3"/>
+              </ComboBox>
+            </Grid>
+            <Grid Margin="0,8,0,0">
+              <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="110"/>
+                <ColumnDefinition/>
+              </Grid.ColumnDefinitions>
+              <TextBlock Text="Win 95 score" VerticalAlignment="Center"/>
+              <CheckBox x:Name="Win95Box" Grid.Column="1" Content="Windows 95 scoreboard" VerticalAlignment="Center"
+                        ToolTip="A little grey Windows 95 window with the score in the top right corner."/>
+            </Grid>
+            <Grid Margin="0,8,0,0">
+              <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="110"/>
+                <ColumnDefinition/>
+              </Grid.ColumnDefinitions>
+              <TextBlock Text="Man of Match" VerticalAlignment="Center"/>
+              <CheckBox x:Name="MotmBox" Grid.Column="1" Content="Trophy card at full time" VerticalAlignment="Center"
+                        ToolTip="A gold Man of the Match trophy card slides in when the final whistle blows."/>
+            </Grid>
+            <Grid Margin="0,8,0,0">
+              <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="110"/>
+                <ColumnDefinition/>
+              </Grid.ColumnDefinitions>
+              <TextBlock Text="Ball sparkles" VerticalAlignment="Center"/>
+              <CheckBox x:Name="SparklesBox" Grid.Column="1" Content="Stars after hard shots" VerticalAlignment="Center"
+                        ToolTip="Little stars fly off the ball after a really hard shot."/>
+            </Grid>
+            <Grid Margin="0,8,0,0">
+              <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="110"/>
+                <ColumnDefinition/>
+              </Grid.ColumnDefinitions>
+              <TextBlock Text="Power shot" VerticalAlignment="Center"/>
+              <CheckBox x:Name="PowerShotBox" Grid.Column="1" Content="Ball on fire after hard shots" VerticalAlignment="Center"
+                        ToolTip="After a really hard shot the ball catches fire for a moment and POWER SHOT! pops up. Only the look: the shot itself stays the same."/>
+            </Grid>
+            <Grid Margin="0,8,0,0">
+              <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="110"/>
+                <ColumnDefinition/>
+              </Grid.ColumnDefinitions>
+              <TextBlock Text="Vuvuzelas" VerticalAlignment="Center"/>
+              <ComboBox x:Name="VuvuzelaBox" Grid.Column="1" HorizontalAlignment="Left" MinWidth="140"
+                        ToolTip="A crowd of buzzing vuvuzelas in the stadium.">
+                <ComboBoxItem Content="Off" Tag="0"/>
+                <ComboBoxItem Content="Soft" Tag="1"/>
+                <ComboBoxItem Content="Normal" Tag="2"/>
+                <ComboBoxItem Content="Loud" Tag="3"/>
               </ComboBox>
             </Grid>
             <Grid Margin="0,8,0,0">
@@ -626,6 +837,20 @@
                 <ComboBoxItem Content="Original" Tag="0"/>
                 <ComboBoxItem Content="Zoomed in (130%)" Tag="130"/>
                 <ComboBoxItem Content="Close-up (170%)" Tag="170"/>
+              </ComboBox>
+            </Grid>
+            <Grid Margin="0,8,0,0">
+              <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="110"/>
+                <ColumnDefinition/>
+              </Grid.ColumnDefinitions>
+              <TextBlock Text="Camera shake" VerticalAlignment="Center"/>
+              <ComboBox x:Name="CamShakeBox" Grid.Column="1" HorizontalAlignment="Left" MinWidth="140"
+                        ToolTip="The match camera wobbles a little, like a TV camera held by hand.">
+                <ComboBoxItem Content="Off" Tag="0"/>
+                <ComboBoxItem Content="Gentle" Tag="1"/>
+                <ComboBoxItem Content="Medium" Tag="2"/>
+                <ComboBoxItem Content="Strong" Tag="3"/>
               </ComboBox>
             </Grid>
           </StackPanel>

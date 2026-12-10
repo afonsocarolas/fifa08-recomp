@@ -19,6 +19,9 @@
 #include <rex/ppc/context.h>
 #include <rex/ppc/func.h>
 
+#include "win95_scoreboard.h"
+#include "motm_overlay.h"
+
 REXCVAR_DEFINE_BOOL(endless_match, false, "Game", "Endless match: the clock runs on but the half never ends");
 
 namespace fifa08::match {
@@ -34,6 +37,8 @@ extern "C" REX_FUNC(sub_8278E538) {
     ctx.r3.u64 = 0;
     return;
   }
+  if (ctx.r5.u32 == fifa08::match::kEndHalfType)
+    { fifa08::win95::EndHalf(); fifa08::motm::EndHalf(); }  // teams swap ends
   __imp__sub_8278E538(ctx, base);
 }
 

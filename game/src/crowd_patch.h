@@ -30,10 +30,15 @@
 #include <rex/ppc/func.h>
 
 #include "extras_patch.h"
+#include "net_pes.h"
+#include "bonk.h"
+#include "chicken.h"
 
 REXCVAR_DEFINE_STRING(crowd_pcm, "", "Game",
                       "Replace the crowd ambience with this file (48 kHz stereo s16le, looped)");
 REXCVAR_DEFINE_DOUBLE(crowd_pcm_volume, 1.0, "Game", "Volume of the replacement crowd (1 = as recorded)");
+REXCVAR_DEFINE_STRING(goal_cheer_pcm, "", "Game",
+                      "Play this sound after every goal instead of FIFA's cheer (48 kHz mono s16le)");
 
 namespace fifa08::crowd {
 
@@ -78,6 +83,28 @@ inline Pcm& Sound() {
   return pcm;
 }
 
+// The custom goal cheer, read once.
+inline const std::vector<int16_t>& Cheer() {
+  static std::vector<int16_t> pcm;
+  static bool tried = false;
+  if (!tried) {
+    tried = true;
+    std::string path = REXCVAR_GET(goal_cheer_pcm);
+    if (FILE* f = path.empty() ? nullptr : std::fopen(path.c_str(), "rb")) {
+      std::fseek(f, 0, SEEK_END);
+      long size = std::ftell(f);
+      std::fseek(f, 0, SEEK_SET);
+      pcm.resize(size_t(size) / 2);
+      pcm.resize(std::fread(pcm.data(), 2, pcm.size(), f));
+      std::fclose(f);
+      REXLOG_INFO("cheer: {} s of goal cheer from {}", pcm.size() / 48000.0, path);
+    } else if (!path.empty()) {
+      REXLOG_WARN("cheer: cannot open {}", path);
+    }
+  }
+  return pcm;
+}
+
 // FIFA's decoded samples are floats either around +-1 or +-32768: the scale
 // that turns 16-bit sound into FIFA's (0 until real sound has been seen).
 inline float SampleScale(const uint8_t* samples, uint32_t got) {
@@ -92,6 +119,251 @@ inline float SampleScale(const uint8_t* samples, uint32_t got) {
     }
   }
   return scale;
+}
+
+// Custom goal cheer: after a goal the player's sound is added to the
+// ambience (the 6-channel stream, always playing), and FIFA's own reactions
+// (4-channel streams) are silent while it plays.
+inline void MixCheer(uint8_t* base, uint32_t dec, uint32_t out, uint32_t got, uint32_t channels) {
+  if ((channels != 6 && channels != 4) || got == 0 || got > 4096 || Cheer().empty())
+    return;
+  static std::mutex cm;
+  static uint32_t seen_goals = 0, cheer_dec = 0;
+  static size_t cheer_pos = SIZE_MAX;
+  std::lock_guard<std::mutex> lock(cm);
+  const auto& cheer = Cheer();
+  uint32_t goals = fifa08::extras::GoalCount();
+  if (goals != seen_goals) {
+    seen_goals = goals;
+    cheer_pos = 0;
+    cheer_dec = 0;
+    REXLOG_INFO("cheer: goal {}, playing the custom cheer", goals);
+  }
+  if (cheer_pos >= cheer.size())
+    return;
+  uint8_t* samples = base + U32(base + out + 4);
+  uint32_t stride = uint32_t(base[out + 14]) << 8 | base[out + 15];
+  if (channels == 4) {
+    for (uint32_t c = 0; c < channels; c++)
+      for (uint32_t i = 0; i < got; i++)
+        StoreF(samples + (c * stride + i) * 4, 0.0f);
+    return;
+  }
+  float scale = SampleScale(samples, got);
+  if (scale == 0 || (cheer_dec != 0 && cheer_dec != dec))
+    return;
+  cheer_dec = dec;
+  for (uint32_t i = 0; i < got && cheer_pos + i < cheer.size(); i++) {
+    float v = cheer[cheer_pos + i] * scale * 0.5f;
+    for (uint32_t c = 0; c < channels; c++) {
+      uint8_t* p = samples + (c * stride + i) * 4;
+      StoreF(p, LoadF(p) * 0.3f + v);
+    }
+  }
+  cheer_pos += got;
+}
+
+// Net swish (--net_sound): a short burst of airy noise (high, then fading),
+// made here at 48 kHz, added to the ambience when the ball hits a net.
+inline const std::vector<float>& Swish() {
+  static const std::vector<float> pcm = [] {
+    std::vector<float> v(48000 * 45 / 100);
+    uint32_t seed = 12345;
+    float lp1 = 0, lp2 = 0, hp_prev = 0, hp = 0;
+    for (size_t i = 0; i < v.size(); i++) {
+      seed = seed * 1664525u + 1013904223u;
+      float noise = float(int32_t(seed)) / 2147483648.0f;
+      // band: highpass ~1.5 kHz, then two lowpass ~7 kHz
+      hp = 0.82f * (hp + noise - hp_prev);
+      hp_prev = noise;
+      lp1 += 0.6f * (hp - lp1);
+      lp2 += 0.6f * (lp1 - lp2);
+      float t = float(i) / 48000.0f;
+      float env = std::fmin(t / 0.012f, 1.0f) * std::exp(-t / 0.09f);
+      // a soft low "thump" of the net being pushed
+      float thump = std::sin(6.2831853f * 90.0f * t) * std::exp(-t / 0.05f) * 0.5f;
+      v[i] = (lp2 * 1.6f + thump) * env;
+    }
+    return v;
+  }();
+  return pcm;
+}
+
+// Vuvuzelas (--vuvuzela): a crowd of horns made here, each one blowing a
+// buzzing B flat (about 233 Hz, a bit out of tune with the others) for a
+// few seconds, resting, and blowing again. Mixed into the ambience.
+REXCVAR_DEFINE_INT32(vuvuzela, 0, "Game", "Vuvuzela crowd: 0 off, 1 soft, 2 normal, 3 loud");
+
+inline void MixVuvuzela(uint8_t* base, uint32_t dec, uint32_t out, uint32_t got, uint32_t channels) {
+  int level = REXCVAR_GET(vuvuzela);
+  if (level <= 0 || channels != 6 || got == 0 || got > 4096)
+    return;
+  struct Horn {
+    double phase = 0;
+    float freq = 233, amp = 0, target = 0, left = 0, pan = 0.5f;
+  };
+  static std::mutex vm;
+  static std::vector<float> wave;
+  static Horn horns[16];
+  static uint32_t seed = 4242, vuv_dec = 0;
+  static float lp = 0;
+  std::lock_guard<std::mutex> lock(vm);
+  auto rnd = [&] {
+    seed = seed * 1664525u + 1013904223u;
+    return float(seed >> 8) / 16777216.0f;
+  };
+  if (wave.empty()) {
+    // One cycle of a buzzy horn: strong low harmonics, a bright edge on top.
+    wave.resize(2048);
+    for (size_t i = 0; i < wave.size(); i++) {
+      double t = 6.283185307 * double(i) / double(wave.size()), v = 0;
+      for (int n = 1; n <= 12; n++)
+        v += std::sin(n * t) / (n <= 3 ? 1.0 : n * 0.45);
+      wave[i] = float(v * 0.3);
+    }
+    for (Horn& h : horns) {
+      h.freq = 226.0f + rnd() * 14.0f;
+      h.phase = rnd();
+      h.left = rnd() * 3.0f;
+    }
+  }
+  uint8_t* samples = base + U32(base + out + 4);
+  uint32_t stride = uint32_t(base[out + 14]) << 8 | base[out + 15];
+  float scale = SampleScale(samples, got);
+  if (scale == 0 || (vuv_dec != 0 && vuv_dec != dec))
+    return;
+  vuv_dec = dec;
+  float vol = 32768.0f * scale * (level == 1 ? 0.04f : level == 2 ? 0.08f : 0.14f);
+  const float dt = 1.0f / 48000.0f;
+  for (uint32_t i = 0; i < got; i++) {
+    float sum = 0;
+    for (Horn& h : horns) {
+      h.left -= dt;
+      if (h.left <= 0) {  // start or stop blowing
+        bool blowing = h.target > 0;
+        h.target = blowing ? 0.0f : 0.6f + rnd() * 0.4f;
+        h.left = blowing ? 0.4f + rnd() * 2.5f : 1.0f + rnd() * 4.0f;
+        if (!blowing)
+          h.freq = 226.0f + rnd() * 14.0f;
+      }
+      h.amp += (h.target - h.amp) * 0.0015f;  // soft start and end of a breath
+      if (h.amp < 0.001f)
+        continue;
+      // A little wobble in the breath.
+      double f = h.freq * (1.0 + 0.004 * std::sin(h.phase * 0.013));
+      h.phase += f * dt;
+      double frac = h.phase - std::floor(h.phase);
+      sum += wave[size_t(frac * wave.size()) & 2047] * h.amp;
+    }
+    lp += 0.35f * (sum - lp);  // take the harsh top off, like horns far away
+    float v = lp * vol;
+    for (uint32_t c = 0; c < channels; c++) {
+      uint8_t* p = samples + (c * stride + i) * 4;
+      StoreF(p, LoadF(p) + v);
+    }
+  }
+}
+
+// The post/bar bonk (--post_bonk), mixed like the swish.
+inline void MixBonk(uint8_t* base, uint32_t dec, uint32_t out, uint32_t got, uint32_t channels) {
+  if (REXCVAR_GET(post_bonk) <= 0 || channels != 6 || got == 0 || got > 4096)
+    return;
+  static std::mutex bm;
+  static int seen = 0;
+  static uint32_t bonk_dec = 0;
+  static size_t pos = SIZE_MAX;
+  std::lock_guard<std::mutex> lock(bm);
+  int hits = fifa08::bonk::Hits().load();
+  if (hits != seen) {
+    seen = hits;
+    pos = 0;
+  }
+  const auto& snd = fifa08::bonk::Sound();
+  if (pos >= snd.size())
+    return;
+  uint8_t* samples = base + U32(base + out + 4);
+  uint32_t stride = uint32_t(base[out + 14]) << 8 | base[out + 15];
+  float scale = SampleScale(samples, got);
+  if (scale == 0 || (bonk_dec != 0 && bonk_dec != dec))
+    return;
+  bonk_dec = dec;
+  float vol = 32768.0f * scale * fifa08::bonk::Volume();
+  for (uint32_t i = 0; i < got && pos + i < snd.size(); i++) {
+    float v = snd[pos + i] * vol;
+    for (uint32_t c = 0; c < channels; c++) {
+      uint8_t* p = samples + (c * stride + i) * 4;
+      StoreF(p, LoadF(p) + v);
+    }
+  }
+  pos += got;
+}
+
+// The rubber chicken (--save_chicken), mixed like the bonk.
+inline void MixChicken(uint8_t* base, uint32_t dec, uint32_t out, uint32_t got, uint32_t channels) {
+  if (REXCVAR_GET(save_chicken) <= 0 || channels != 6 || got == 0 || got > 4096)
+    return;
+  static std::mutex cm;
+  static int seen = 0;
+  static uint32_t chicken_dec = 0;
+  static size_t pos = SIZE_MAX;
+  std::lock_guard<std::mutex> lock(cm);
+  int hits = fifa08::chicken::Saves().load();
+  if (hits != seen) {
+    seen = hits;
+    pos = 0;
+  }
+  const auto& snd = fifa08::chicken::Sound();
+  if (pos >= snd.size())
+    return;
+  uint8_t* samples = base + U32(base + out + 4);
+  uint32_t stride = uint32_t(base[out + 14]) << 8 | base[out + 15];
+  float scale = SampleScale(samples, got);
+  if (scale == 0 || (chicken_dec != 0 && chicken_dec != dec))
+    return;
+  chicken_dec = dec;
+  float vol = 32768.0f * scale * fifa08::chicken::Volume();
+  for (uint32_t i = 0; i < got && pos + i < snd.size(); i++) {
+    float v = snd[pos + i] * vol;
+    for (uint32_t c = 0; c < channels; c++) {
+      uint8_t* p = samples + (c * stride + i) * 4;
+      StoreF(p, LoadF(p) + v);
+    }
+  }
+  pos += got;
+}
+
+inline void MixSwish(uint8_t* base, uint32_t dec, uint32_t out, uint32_t got, uint32_t channels) {
+  int level = REXCVAR_GET(net_sound);
+  if (level <= 0 || channels != 6 || got == 0 || got > 4096)
+    return;
+  static std::mutex sm;
+  static uint32_t seen = 0, swish_dec = 0;
+  static size_t pos = SIZE_MAX;
+  std::lock_guard<std::mutex> lock(sm);
+  uint32_t hits = fifa08::netpes::Hits();
+  if (hits != seen) {
+    seen = hits;
+    pos = 0;
+    REXLOG_INFO("netsound: ball hit the net");
+  }
+  const auto& sw = Swish();
+  if (pos >= sw.size())
+    return;
+  uint8_t* samples = base + U32(base + out + 4);
+  uint32_t stride = uint32_t(base[out + 14]) << 8 | base[out + 15];
+  float scale = SampleScale(samples, got);
+  if (scale == 0 || (swish_dec != 0 && swish_dec != dec))
+    return;
+  swish_dec = dec;
+  float vol = 32768.0f * scale * (level == 1 ? 0.25f : level == 2 ? 0.45f : 0.75f);
+  for (uint32_t i = 0; i < got && pos + i < sw.size(); i++) {
+    float v = sw[pos + i] * vol;
+    for (uint32_t c = 0; c < channels; c++) {
+      uint8_t* p = samples + (c * stride + i) * 4;
+      StoreF(p, LoadF(p) + v);
+    }
+  }
+  pos += got;
 }
 
 }  // namespace fifa08::crowd
@@ -114,6 +386,18 @@ extern "C" REX_FUNC(sub_82AF70D8) {
       });
     return;
   }
+  // The custom goal cheer goes on top of whatever the crowd swap below did.
+  struct CheerAtEnd {
+    uint8_t* base;
+    uint32_t dec, out, got, channels;
+    ~CheerAtEnd() {
+      MixCheer(base, dec, out, got, channels);
+      MixSwish(base, dec, out, got, channels);
+      MixBonk(base, dec, out, got, channels);
+      MixChicken(base, dec, out, got, channels);
+      MixVuvuzela(base, dec, out, got, channels);
+    }
+  } cheer_at_end{base, dec, out, got, channels};
   // The ambience is the 6-channel stream (3 stereo layers); 4-channel sounds
   // are the crowd's reactions (goal cheers...), which stay FIFA's.
   if (channels != 6 || got == 0 || got > 4096)

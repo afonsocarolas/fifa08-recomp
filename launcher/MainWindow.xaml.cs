@@ -43,6 +43,8 @@ public partial class MainWindow : Window
         (settings.RenderScale switch { 2 => Scale2, 3 => Scale3, _ => Scale1 }).IsChecked = true;
         (settings.Upscaling switch { "bilinear" => UpBilinear, "cas" => UpCas, _ => UpFsr }).IsChecked = true;
         SharpnessSlider.Value = settings.Sharpness;
+        MotionBlurSlider.Value = Math.Clamp(settings.MotionBlur, 0, 90);
+        OnMotionBlurChanged(null!, null!);
         SelectByTag(FrameRateBox, settings.FrameRate);
         SelectByTag(BeginnerBox, settings.Beginner);
         for (int i = 0; i < BallTexture.Colors.Length; i++)
@@ -60,6 +62,7 @@ public partial class MainWindow : Window
         SelectByTag(RefereeBox, settings.RefereeColor);
         SelectByTag(AdBox, settings.AdPicture == AdBoards.Christmas ? 2 : settings.AdPicture == AdBoards.Games ? 3 :
                            settings.AdPicture == AdBoards.AnimBall ? 4 : AdBoards.IsAnimated(settings.AdPicture) ? 5 :
+                           AdBoards.IsSponsors(settings.AdPicture) ? 6 :
                            settings.AdPicture.Length > 0 ? 1 : 0);
         for (int i = 0; i < Scoreboard.Colors.Length; i++)
             ScoreColorBox.Items.Add(new ComboBoxItem { Content = Scoreboard.Colors[i].name, Tag = i });
@@ -74,6 +77,19 @@ public partial class MainWindow : Window
         SelectByTag(GoalPartyBox, settings.GoalParty ? Math.Clamp(settings.GoalPartyStyle, 1, 3) : 0);
         SelectByTag(DiscoBox, settings.Disco ? 1 : 0);
         SelectByTag(ConfettiBox, settings.GoalConfetti is >= 0 and <= 3 ? settings.GoalConfetti : 0);
+        GoalTextBox.IsChecked = settings.GoalText;
+        XpErrorBox.IsChecked = settings.GoalXpError;
+        SunsetBox.IsChecked = settings.SunsetMatch;
+        SelectByTag(BonkBox, settings.PostBonk is >= 0 and <= 3 ? settings.PostBonk : 0);
+        SelectByTag(ChickenBox, settings.SaveChicken is >= 0 and <= 3 ? settings.SaveChicken : 0);
+        Win95Box.IsChecked = settings.Win95Scoreboard;
+        MotmBox.IsChecked = settings.ManOfMatch;
+        SparklesBox.IsChecked = settings.BallSparkles;
+        PowerShotBox.IsChecked = settings.PowerShot;
+        SelectByTag(VuvuzelaBox, settings.Vuvuzela is >= 0 and <= 3 ? settings.Vuvuzela : 0);
+        SelectByTag(AdRotateBox, settings.AdRotate is 15 or 30 or 60 or -1 ? settings.AdRotate : 0);
+        SelectByTag(AdOrderBox, settings.AdRandom ? 1 : 0);
+        SponsorsBox.Text = settings.Sponsors;
         SelectByTag(SlowMoBox, settings.GoalSlowMo is 50 or 30 or 20 ? settings.GoalSlowMo : 0);
         SelectByTag(EndlessBox, settings.EndlessMatch ? 1 : 0);
         SelectByTag(KeeperBox, settings.Keepers is 1 or 2 ? settings.Keepers : 0);
@@ -86,16 +102,30 @@ public partial class MainWindow : Window
         SelectByTag(CamHeightBox, settings.CameraHeight);
         SelectByTag(CamDistanceBox, settings.CameraDistance);
         SelectByTag(CamZoomBox, settings.CameraZoom);
+        SelectByTag(CamShakeBox, settings.CameraShake);
         AdBox.SelectionChanged += OnAdChosen;
+        SponsorsBox.TextChanged += (_, _) =>
+        {
+            if (((AdBox.SelectedItem as ComboBoxItem)?.Tag as string) == "6")
+            {
+                settings.AdPicture = AdBoards.SponsorPrefix + SponsorsBox.Text.Trim();
+                ShowAdPreview();
+            }
+        };
+        ShowAdPreview();
         SelectByTag(BallBounceBox, settings.BallBounce);
         SelectByTag(GravityBox, settings.Gravity);
         SelectByTag(GameSpeedBox, settings.GameSpeed);
         SelectByTag(CrowdBox, settings.Crowd);
         SelectByTag(CommentaryBox, settings.Commentary);
         var (_, fansData) = FindGame();
+        SelectByTag(WhistleBox, fansData != null && Whistle.IsReady(fansData) ? 1 : 0);
+        SelectByTag(MenuSoundsBox, fansData != null && MenuSounds.IsReady(fansData) ? 1 : 0);
+        SelectByTag(CheerBox, fansData != null && GoalCheer.IsReady(fansData) ? 1 : 0);
         SelectByTag(FansBox, fansData != null && CrowdLook.IsOn(fansData) ? 1 : 0);
         loaded = true;
         SelectByTag(PitchBox, settings.PitchTheme);
+        SelectByTag(MowBox, fansData != null ? MowPattern.Current(fansData) : 0);
         BallSizeBox.SelectedItem = BallSizeBox.Items.OfType<ComboBoxItem>()
                                        .FirstOrDefault(i => int.Parse((string)i.Tag) == settings.BallSize)
                                    ?? BallSizeBox.Items[1];
@@ -117,6 +147,19 @@ public partial class MainWindow : Window
             settings.GoalPartyStyle = party;
         settings.Disco = (DiscoBox.SelectedItem as ComboBoxItem)?.Tag as string == "1";
         settings.GoalConfetti = int.Parse((ConfettiBox.SelectedItem as ComboBoxItem)?.Tag as string ?? "0");
+        settings.GoalText = GoalTextBox.IsChecked == true;
+        settings.GoalXpError = XpErrorBox.IsChecked == true;
+        settings.SunsetMatch = SunsetBox.IsChecked == true;
+        settings.PostBonk = int.Parse((BonkBox.SelectedItem as ComboBoxItem)?.Tag as string ?? "0");
+        settings.SaveChicken = int.Parse((ChickenBox.SelectedItem as ComboBoxItem)?.Tag as string ?? "0");
+        settings.Win95Scoreboard = Win95Box.IsChecked == true;
+        settings.ManOfMatch = MotmBox.IsChecked == true;
+        settings.BallSparkles = SparklesBox.IsChecked == true;
+        settings.PowerShot = PowerShotBox.IsChecked == true;
+        settings.Vuvuzela = int.Parse((VuvuzelaBox.SelectedItem as ComboBoxItem)?.Tag as string ?? "0");
+        settings.AdRotate = int.Parse((AdRotateBox.SelectedItem as ComboBoxItem)?.Tag as string ?? "0");
+        settings.AdRandom = ((AdOrderBox.SelectedItem as ComboBoxItem)?.Tag as string) == "1";
+        settings.Sponsors = SponsorsBox.Text.Trim();
         settings.GoalSlowMo = int.Parse((SlowMoBox.SelectedItem as ComboBoxItem)?.Tag as string ?? "0");
         settings.EndlessMatch = (EndlessBox.SelectedItem as ComboBoxItem)?.Tag as string == "1";
         settings.Keepers = int.Parse((KeeperBox.SelectedItem as ComboBoxItem)?.Tag as string ?? "0");
@@ -127,9 +170,11 @@ public partial class MainWindow : Window
         settings.CameraHeight = int.Parse((CamHeightBox.SelectedItem as ComboBoxItem)?.Tag as string ?? "0");
         settings.CameraDistance = int.Parse((CamDistanceBox.SelectedItem as ComboBoxItem)?.Tag as string ?? "0");
         settings.CameraZoom = int.Parse((CamZoomBox.SelectedItem as ComboBoxItem)?.Tag as string ?? "0");
+        settings.CameraShake = int.Parse((CamShakeBox.SelectedItem as ComboBoxItem)?.Tag as string ?? "0");
         settings.RenderScale = Scale3.IsChecked == true ? 3 : Scale2.IsChecked == true ? 2 : 1;
         settings.Upscaling = UpBilinear.IsChecked == true ? "bilinear" : UpCas.IsChecked == true ? "cas" : "fsr";
         settings.Sharpness = (int)SharpnessSlider.Value;
+        settings.MotionBlur = (int)MotionBlurSlider.Value;
         settings.FrameRate = int.Parse((FrameRateBox.SelectedItem as ComboBoxItem)?.Tag as string ?? "60");
         settings.Beginner = int.Parse((BeginnerBox.SelectedItem as ComboBoxItem)?.Tag as string ?? "0");
         settings.BallColor = (BallColorBox.SelectedItem as ComboBoxItem)?.Tag as int? ?? 0;
@@ -229,6 +274,188 @@ public partial class MainWindow : Window
             MessageBox.Show(this, ex.Message, "Could not make the meme commentary", MessageBoxButton.OK,
                             MessageBoxImage.Warning);
             SelectByTag(CommentaryBox, 0);
+        }
+        finally
+        {
+            Cursor = null;
+            IsEnabled = true;
+        }
+    }
+
+    /// <summary>Mowing pattern: written into data7 straight away.</summary>
+    async void OnMowChosen(object sender, SelectionChangedEventArgs e)
+    {
+        if (!loaded)
+            return;
+        var (_, data) = FindGame();
+        if (data == null)
+            return;
+        int pattern = int.Parse((MowBox.SelectedItem as ComboBoxItem)?.Tag as string ?? "0");
+        if (pattern == MowPattern.Current(data))
+            return;
+        try
+        {
+            IsEnabled = false;
+            Cursor = System.Windows.Input.Cursors.Wait;
+            StatusText.Text = "Cutting the grass...";
+            await System.Threading.Tasks.Task.Run(() => MowPattern.Write(data, pattern));
+            StatusText.Text = pattern == 0 ? "The game's own mowing patterns are back." : "New mowing pattern ready. Press Play!";
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show(this, ex.Message, "Could not change the mowing pattern", MessageBoxButton.OK,
+                            MessageBoxImage.Warning);
+            SelectByTag(MowBox, MowPattern.Current(data));
+        }
+        finally
+        {
+            Cursor = null;
+            IsEnabled = true;
+        }
+    }
+
+    /// <summary>Custom goal cheer: the player's own sound file.</summary>
+    async void OnCheerChosen(object sender, SelectionChangedEventArgs e)
+    {
+        if (!loaded)
+            return;
+        var (_, data) = FindGame();
+        if (data == null)
+            return;
+        if ((CheerBox.SelectedItem as ComboBoxItem)?.Tag as string != "1")
+        {
+            if (GoalCheer.IsReady(data))
+            {
+                GoalCheer.Remove(data);
+                StatusText.Text = "FIFA's own goal cheer is back.";
+            }
+            return;
+        }
+        var dialog = new Microsoft.Win32.OpenFileDialog
+        {
+            Title = "Choose a sound for after every goal",
+            Filter = "Sounds|*.mp3;*.wav;*.m4a;*.wma;*.aac;*.flac|All files|*.*",
+        };
+        if (dialog.ShowDialog(this) != true)
+        {
+            SelectByTag(CheerBox, GoalCheer.IsReady(data) ? 1 : 0);
+            return;
+        }
+        string file = dialog.FileName;
+        try
+        {
+            IsEnabled = false;
+            Cursor = System.Windows.Input.Cursors.Wait;
+            StatusText.Text = "Making your goal cheer...";
+            await System.Threading.Tasks.Task.Run(() => GoalCheer.Build(file, data));
+            StatusText.Text = "Your goal cheer is ready. Press Play and score!";
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show(this, ex.Message, "Could not make the goal cheer", MessageBoxButton.OK,
+                            MessageBoxImage.Warning);
+            SelectByTag(CheerBox, GoalCheer.IsReady(data) ? 1 : 0);
+        }
+        finally
+        {
+            Cursor = null;
+            IsEnabled = true;
+        }
+    }
+
+    /// <summary>Custom menu sounds: a short one (clicks) and a longer one (select).</summary>
+    async void OnMenuSoundsChosen(object sender, SelectionChangedEventArgs e)
+    {
+        if (!loaded)
+            return;
+        var (_, data) = FindGame();
+        if (data == null)
+            return;
+        if ((MenuSoundsBox.SelectedItem as ComboBoxItem)?.Tag as string != "1")
+        {
+            if (MenuSounds.IsReady(data))
+            {
+                MenuSounds.Remove(data);
+                StatusText.Text = "FIFA's own menu sounds are back.";
+            }
+            return;
+        }
+        const string filter = "Sounds|*.mp3;*.wav;*.m4a;*.wma;*.aac;*.flac|All files|*.*";
+        var first = new Microsoft.Win32.OpenFileDialog { Title = "1 of 2: a SHORT sound for the menu clicks", Filter = filter };
+        if (first.ShowDialog(this) != true)
+        {
+            SelectByTag(MenuSoundsBox, MenuSounds.IsReady(data) ? 1 : 0);
+            return;
+        }
+        var second = new Microsoft.Win32.OpenFileDialog { Title = "2 of 2: a LONGER sound for select", Filter = filter };
+        if (second.ShowDialog(this) != true)
+        {
+            SelectByTag(MenuSoundsBox, MenuSounds.IsReady(data) ? 1 : 0);
+            return;
+        }
+        string shortFile = first.FileName, longFile = second.FileName;
+        try
+        {
+            IsEnabled = false;
+            Cursor = System.Windows.Input.Cursors.Wait;
+            StatusText.Text = "Making your menu sounds...";
+            int n = await System.Threading.Tasks.Task.Run(() => MenuSounds.Build(shortFile, longFile, data));
+            StatusText.Text = $"Your menu sounds are ready ({n} of FIFA's menu sounds changed). Press Play!";
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show(this, ex.Message, "Could not make the menu sounds", MessageBoxButton.OK,
+                            MessageBoxImage.Warning);
+            SelectByTag(MenuSoundsBox, MenuSounds.IsReady(data) ? 1 : 0);
+        }
+        finally
+        {
+            Cursor = null;
+            IsEnabled = true;
+        }
+    }
+
+    /// <summary>Custom referee whistle: the player's own sound file.</summary>
+    async void OnWhistleChosen(object sender, SelectionChangedEventArgs e)
+    {
+        if (!loaded)
+            return;
+        var (_, data) = FindGame();
+        if (data == null)
+            return;
+        if ((WhistleBox.SelectedItem as ComboBoxItem)?.Tag as string != "1")
+        {
+            if (Whistle.IsReady(data))
+            {
+                Whistle.Remove(data);
+                StatusText.Text = "FIFA's own whistle is back.";
+            }
+            return;
+        }
+        var dialog = new Microsoft.Win32.OpenFileDialog
+        {
+            Title = "Choose a sound for the referee's whistle",
+            Filter = "Sounds|*.mp3;*.wav;*.m4a;*.wma;*.aac;*.flac|All files|*.*",
+        };
+        if (dialog.ShowDialog(this) != true)
+        {
+            SelectByTag(WhistleBox, Whistle.IsReady(data) ? 1 : 0);
+            return;
+        }
+        string file = dialog.FileName;
+        try
+        {
+            IsEnabled = false;
+            Cursor = System.Windows.Input.Cursors.Wait;
+            StatusText.Text = "Making your whistle...";
+            await System.Threading.Tasks.Task.Run(() => Whistle.Build(file, data));
+            StatusText.Text = "Your whistle is ready. Press Play and listen to the referee!";
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show(this, ex.Message, "Could not make the whistle", MessageBoxButton.OK,
+                            MessageBoxImage.Warning);
+            SelectByTag(WhistleBox, Whistle.IsReady(data) ? 1 : 0);
         }
         finally
         {
@@ -406,6 +633,12 @@ public partial class MainWindow : Window
             settings.BallGlowColor = dialog.Color.R << 16 | dialog.Color.G << 8 | dialog.Color.B;
     }
 
+    void OnMotionBlurChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
+    {
+        if (MotionBlurText != null)
+            MotionBlurText.Text = MotionBlurSlider.Value > 0 ? $"{(int)MotionBlurSlider.Value}%" : "Off";
+    }
+
     void OnSharpnessChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
     {
         if (SharpnessText != null)
@@ -481,12 +714,57 @@ public partial class MainWindow : Window
             SelectByTag(BallColorBox, 0);
     }
 
+    int adPreviewStrip;
+    BitmapSource? adPreviewBoard;
+
+    /// <summary>Shows one ad of the chosen boards in the launcher.</summary>
+    void ShowAdPreview()
+    {
+        adPreviewBoard = AdBoards.Preview(FindGame().data, settings.AdPicture);
+        adPreviewStrip = 0;
+        ShowAdStrip();
+    }
+
+    void ShowAdStrip()
+    {
+        if (adPreviewBoard == null)
+        {
+            AdPreview.Source = null;
+            return;
+        }
+        int h = adPreviewBoard.PixelHeight / 8;
+        AdPreview.Source = new CroppedBitmap(adPreviewBoard, new Int32Rect(0, (adPreviewStrip % 8) * h, adPreviewBoard.PixelWidth, h));
+    }
+
+    void OnAdNext(object sender, RoutedEventArgs e)
+    {
+        adPreviewStrip = (adPreviewStrip + 1) % 8;
+        ShowAdStrip();
+    }
+
     /// <summary>"My picture..." on the ad boards asks for the picture; "Original" forgets it.</summary>
     void OnAdChosen(object sender, SelectionChangedEventArgs e)
     {
         if (!loaded)
             return;
         string tag = (AdBox.SelectedItem as ComboBoxItem)?.Tag as string ?? "0";
+        try
+        {
+            OnAdChosenInner(tag);
+        }
+        finally
+        {
+            ShowAdPreview();
+        }
+    }
+
+    void OnAdChosenInner(string tag)
+    {
+        if (tag == "6")
+        {
+            settings.AdPicture = AdBoards.SponsorPrefix + SponsorsBox.Text.Trim();
+            return;
+        }
         if (tag != "1" && tag != "5")
         {
             settings.AdPicture = tag == "2" ? AdBoards.Christmas : tag == "3" ? AdBoards.Games : tag == "4" ? AdBoards.AnimBall : "";

@@ -35,6 +35,9 @@
 #include <rex/ppc/func.h>
 #include <rex/system/kernel_state.h>
 
+#include "net_pes.h"
+#include "replay_cam.h"
+
 REXCVAR_DEFINE_INT32(goalnet_width, 0, "Game", "Goal net width in cm (0 = original 744)");
 REXCVAR_DEFINE_INT32(goalnet_height, 0, "Game", "Goal net height in cm (0 = original 250)");
 REXCVAR_DEFINE_INT32(goalnet_depth, 0, "Game", "Goal net depth at the ground in cm (0 = original 229)");
@@ -109,6 +112,13 @@ extern "C" REX_FUNC(__imp__sub_82663A00);
 extern "C" REX_FUNC(sub_82663A00) {
   uint32_t pitch = ctx.r3.u32;
   __imp__sub_82663A00(ctx, base);
+  {
+    float a = fifa08::goalnet::LoadBE(base + pitch), b = fifa08::goalnet::LoadBE(base + pitch + 4);
+    float len = std::max(a, b);
+    if (len > 200 && len < 500)  // feet
+      fifa08::replaycam::PitchHalf() = len * fifa08::goalnet::kCmPerFoot / 2;
+    REXLOG_INFO("goalnet: pitch {:.1f} x {:.1f} ft", a, b);
+  }
   if (int depth = REXCVAR_GET(goalnet_depth); depth > 0) {
     float feet = depth / fifa08::goalnet::kCmPerFoot;
     fifa08::goalnet::StoreBE(base + pitch + 32, feet);
@@ -184,7 +194,9 @@ extern "C" REX_FUNC(sub_82825C30) {
       REXLOG_INFO("goalnet: box net, back raised {} cm ({} points)", lift_cm, count);
     }
   }
+  uint32_t net_obj = ctx.r3.u32;
   __imp__sub_82825C30(ctx, base);
+  fifa08::netpes::Register(base, net_obj);
 }
 
 // Support poles. Net object in r3: +148 height, +208 bottom offset.
@@ -263,5 +275,11 @@ extern "C" REX_FUNC(sub_82820A40) {
       SetPasses(base, ctx.r3.u32, v);
     }
   }
+  uint32_t net_obj = ctx.r3.u32;
+  bool is_net = fifa08::netpes::U32(base + net_obj) == kNetVtable;
   __imp__sub_82820A40(ctx, base);
+  if (is_net) {
+    fifa08::netpes::NoteStep(net_obj);
+    fifa08::netpes::Step(base, net_obj);
+  }
 }

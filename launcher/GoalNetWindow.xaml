@@ -51,6 +51,30 @@
           <TextBlock Style="{StaticResource Hint}" Margin="0,4,0,0" TextWrapping="Wrap"
                      Text="1 = softest, 3 = original, 20 = stiffest. Decimals are fine (1.5)."/>
         </StackPanel>
+        <TextBlock Text="NET MOVEMENT" FontWeight="Bold" Foreground="{StaticResource Accent}" Margin="0,16,0,0"/>
+        <TextBlock Style="{StaticResource Hint}" Margin="0,4,0,8" TextWrapping="Wrap"
+                   Text="How the net moves after the ball goes in. PES 6: a deep bulge, a quick snap back and a soft wobble."/>
+        <ComboBox x:Name="MovementBox">
+          <ComboBoxItem Content="FIFA 08 (original)"/>
+          <ComboBoxItem Content="PES 6"/>
+        </ComboBox>
+        <TextBlock Text="NET WIND" FontWeight="Bold" Foreground="{StaticResource Accent}" Margin="0,16,0,0"/>
+        <TextBlock Style="{StaticResource Hint}" Margin="0,4,0,8" TextWrapping="Wrap"
+                   Text="The nets gently sway in the wind (it pauses while the ball is in the net)."/>
+        <ComboBox x:Name="NetWindBox">
+          <ComboBoxItem Content="Off"/>
+          <ComboBoxItem Content="Light breeze"/>
+          <ComboBoxItem Content="Windy"/>
+        </ComboBox>
+        <TextBlock Text="NET SOUND" FontWeight="Bold" Foreground="{StaticResource Accent}" Margin="0,16,0,0"/>
+        <TextBlock Style="{StaticResource Hint}" Margin="0,4,0,8" TextWrapping="Wrap"
+                   Text="A swish when the ball hits the net."/>
+        <ComboBox x:Name="NetSoundBox">
+          <ComboBoxItem Content="Off"/>
+          <ComboBoxItem Content="Soft"/>
+          <ComboBoxItem Content="Normal"/>
+          <ComboBoxItem Content="Loud"/>
+        </ComboBox>
         <TextBlock Text="NET TEXTURE" FontWeight="Bold" Foreground="{StaticResource Accent}" Margin="0,16,0,0"/>
         <TextBlock Style="{StaticResource Hint}" Margin="0,4,0,8" TextWrapping="Wrap"
                    Text="The colours and pictures on the net."/>

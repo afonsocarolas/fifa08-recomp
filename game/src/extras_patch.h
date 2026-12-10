@@ -253,10 +253,19 @@ inline void SlowMotionGoal() {
 
 }  // namespace fifa08::extras
 
+namespace fifa08::extras {
+/// Goals scored since the game started (the custom goal cheer watches it).
+inline std::atomic<uint32_t>& GoalCount() {
+  static std::atomic<uint32_t> count{0};
+  return count;
+}
+}  // namespace fifa08::extras
+
 // Sends Presentation::PresPostGoalOverlay (the overlay after a goal).
 extern "C" REX_FUNC(__imp__sub_82692278);
 extern "C" REX_FUNC(sub_82692278) {
   __imp__sub_82692278(ctx, base);
+  ++fifa08::extras::GoalCount();
   if (REXCVAR_GET(goal_party))
     fifa08::extras::CelebrateGoal();
   fifa08::confetti::Burst();

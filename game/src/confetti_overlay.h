@@ -23,6 +23,11 @@
 REXCVAR_DEFINE_INT32(goal_confetti, 0, "Game", "Goal confetti: 0 off, 1 colourful, 2 gold, 3 Olympic colours");
 REXCVAR_DEFINE_BOOL(goal_confetti_test, false, "Game", "Goal confetti: a burst every 10 seconds, for trying it out");
 
+#include "goal_text_overlay.h"
+#include "xp_error_overlay.h"
+#include "win95_scoreboard.h"
+#include "ad_anim.h"
+
 namespace fifa08::confetti {
 
 inline std::atomic<int>& Goals() {
@@ -32,6 +37,10 @@ inline std::atomic<int>& Goals() {
 
 /// Called when a goal is scored (any thread).
 inline void Burst() {
+  fifa08::goaltext::Show();
+  fifa08::xperror::Show();
+  fifa08::win95::Goal();
+  fifa08::adanim::Goal();
   if (REXCVAR_GET(goal_confetti) > 0)
     Goals()++;
 }

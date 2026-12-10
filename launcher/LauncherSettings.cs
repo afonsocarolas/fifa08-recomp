@@ -15,6 +15,7 @@ public sealed class LauncherSettings
     public int RenderScale { get; set; } = 1;          // 1 = 720p (original), 2 = 1440p, 3 = 4K
     public string Upscaling { get; set; } = "fsr";     // bilinear, fsr, cas
     public int Sharpness { get; set; } = 80;           // 0..100
+    public int MotionBlur { get; set; } = 0;           // 0..90, share of the previous frame in %
 
     public int FrameRate { get; set; } = 60;           // 0 = unlimited
     public int ChristmasLook { get; set; } = 0;        // 0 in December, 1 always, 2 never
@@ -37,12 +38,26 @@ public sealed class LauncherSettings
     public int CameraHeight { get; set; } = 0;         // match camera height percent, 0 = original
     public int CameraDistance { get; set; } = 0;       // match camera distance percent, 0 = original
     public int CameraZoom { get; set; } = 0;           // match camera zoom percent, 0 = original
+    public int CameraShake { get; set; } = 0;          // 0 off, 1 gentle, 2 medium, 3 strong (handheld camera)
     public int RetroSound { get; set; } = 0;           // 0 off .. 3 very crunchy      // stretch the 16:9 picture over a differently shaped screen
     public int BallSize { get; set; } = 0;             // percent of the original, 0 = original
     public int BallBounce { get; set; } = 0;           // percent of the original bounciness, 0 = original
     public int Gravity { get; set; } = 0;              // percent of the original gravity (17 = Moon), 0 = original
     public int GameSpeed { get; set; } = 0;            // match speed percent, 0 = original
     public bool EndlessMatch { get; set; } = false;    // halves never end (Training mode+)
+    public bool GoalText { get; set; } = false;        // big GOOOOL! after goals
+    public bool GoalXpError { get; set; } = false;     // silly XP error box after goals
+    public bool SunsetMatch { get; set; } = false;     // warm evening tint over matches
+    public int PostBonk { get; set; } = 0;             // cartoon bonk on post/bar: 0 off, 1 soft, 2 normal, 3 loud
+    public int SaveChicken { get; set; } = 0;          // rubber chicken on keeper saves: 0 off, 1 soft, 2 normal, 3 loud
+    public bool Win95Scoreboard { get; set; } = false; // Windows 95 style score window
+    public bool ManOfMatch { get; set; } = false;      // trophy card at full time
+    public bool BallSparkles { get; set; } = false;    // stars off the ball after hard shots
+    public bool PowerShot { get; set; } = false;       // ball on fire after hard shots (look only)
+    public int Vuvuzela { get; set; } = 0;             // vuvuzela crowd: 0 off, 1 soft, 2 normal, 3 loud
+    public int AdRotate { get; set; } = 0;             // dynamic ad boards: seconds between ad changes, 0 off, -1 after every goal
+    public bool AdRandom { get; set; } = false;        // dynamic ad boards: random order
+    public string Sponsors { get; set; } = "";         // own sponsors, split by commas
     public int GoalConfetti { get; set; } = 0;         // 0 off, 1 colourful, 2 gold, 3 Olympic colours
     public int GoalSlowMo { get; set; } = 0;           // game speed percent for a few seconds after a goal, 0 = off
     public int Keepers { get; set; } = 0;              // 0 normal, 1 frozen, 2 wandering (Training mode+)
@@ -57,6 +72,9 @@ public sealed class LauncherSettings
     public int BallGlow { get; set; } = 0;             // 0 off, 1 white, 2 neon blue, 3 neon green, 4 fire, 5 gold, 6 rainbow, 7 pulsating, 8 custom
     public int BallGlowColor { get; set; } = 0xFF30C8; // custom glow colour, 0xRRGGBB
     public int BallGlowStrength { get; set; } = 100;   // percent, 0-200
+    public int NetSound { get; set; } = 0;             // net swish: 0 off, 1 soft, 2 normal, 3 loud
+    public int NetMovement { get; set; } = 0;          // 0 FIFA 08, 1 PES 6 (bulge, snap back, wobble)
+    public int NetWind { get; set; } = 0;              // net sway: 0 off, 1 light breeze, 2 windy
     public int NetAnim { get; set; } = 0;              // 0 off, 1 scrolling, 2 rainbow, 3 pulse, 4 disco
     public int BallShapeWritten { get; set; } = 0;     // the shape the ball models in data7 have now
     public int RefereeColor { get; set; } = 0;         // RefereeKit.Colors index, 0 = original
@@ -137,6 +155,8 @@ public sealed class LauncherSettings
             args.Add(FormattableString.Invariant($"--present_fsr_sharpness_reduction={2.0 * (1.0 - s):0.00}"));
         else if (Upscaling == "cas")
             args.Add(FormattableString.Invariant($"--present_cas_additional_sharpness={s:0.00}"));
+        if (MotionBlur > 0)
+            args.Add(FormattableString.Invariant($"--motion_blur={Math.Clamp(MotionBlur, 0, 90) / 100.0:0.0}"));
 
         // Saved as all zero for the original net, else all set.
         if (NetWidth > 0)
@@ -181,10 +201,42 @@ public sealed class LauncherSettings
             if (BallGlow == 8)
                 args.Add($"--ball_glow_color={BallGlowColor & 0xFFFFFF}");
         }
+        if (NetMovement == 1)
+            args.Add("--net_pes=true");
+        if (NetSound is >= 1 and <= 3)
+            args.Add($"--net_sound={NetSound}");
+        if (NetWind is >= 1 and <= 2)
+            args.Add($"--net_wind={NetWind}");
         if (NetAnim is >= 1 and <= 4)
             args.Add($"--net_anim={NetAnim}");
         if (AdBoards.IsAnimated(AdPicture))
             args.Add("--ad_anim=8");
+        else if (AdRotate is 15 or 30 or 60 or -1)
+        {
+            args.Add($"--ad_rotate={AdRotate}");
+            if (AdRandom)
+                args.Add("--ad_random=true");
+        }
+        if (GoalText)
+            args.Add("--goal_text=true");
+        if (GoalXpError)
+            args.Add("--goal_xp_error=true");
+        if (SunsetMatch)
+            args.Add("--sunset_match=true");
+        if (PostBonk is >= 1 and <= 3)
+            args.Add($"--post_bonk={PostBonk}");
+        if (SaveChicken is >= 1 and <= 3)
+            args.Add($"--save_chicken={SaveChicken}");
+        if (Win95Scoreboard)
+            args.Add("--win95_scoreboard=true");
+        if (ManOfMatch)
+            args.Add("--man_of_match=true");
+        if (BallSparkles)
+            args.Add("--ball_sparkles=true");
+        if (PowerShot)
+            args.Add("--power_shot=true");
+        if (Vuvuzela is >= 1 and <= 3)
+            args.Add($"--vuvuzela={Vuvuzela}");
         if (GoalConfetti is >= 1 and <= 3)
             args.Add($"--goal_confetti={GoalConfetti}");
         if (GoalSlowMo is > 0 and < 100)
@@ -199,10 +251,29 @@ public sealed class LauncherSettings
             args.Add($"--crowd_pcm={PesCrowd.OutputPath(gameData)}");
         if (Crowd is 2 or 3 && File.Exists(FifaCrowd.OutputPath(gameData, Crowd == 3)))
             args.Add($"--crowd_pcm={FifaCrowd.OutputPath(gameData, Crowd == 3)}");
-        if (Commentary == 1 && MemeCommentary.IsReady(gameData))
+        bool meme = Commentary == 1 && MemeCommentary.IsReady(gameData);
+        if (meme)
         {
             args.Add($"--speech_dir={MemeCommentary.Folder(gameData)}");
             args.Add($"--xma_marker_dir={MemeCommentary.ClipFolder(gameData)}");
+        }
+        if (GoalCheer.IsReady(gameData))
+            args.Add($"--goal_cheer_pcm={GoalCheer.File(gameData)}");
+        // One marker folder for all clips (whistle 900, menu sounds 901/902): the commentary's
+        // when it is on, else the whistle's, else the menu sounds'; the other clips are copied in.
+        var clips = new List<string>();
+        if (Whistle.IsReady(gameData))
+            clips.Add(Whistle.ClipFile(gameData));
+        clips.AddRange(MenuSounds.ClipFiles(gameData));
+        if (clips.Count > 0)
+        {
+            string markerDir = meme ? MemeCommentary.ClipFolder(gameData)
+                             : Whistle.IsReady(gameData) ? Whistle.Folder(gameData) : MenuSounds.Folder(gameData);
+            foreach (string clip in clips)
+                if (!string.Equals(Path.GetDirectoryName(clip), markerDir, StringComparison.OrdinalIgnoreCase))
+                    File.Copy(clip, Path.Combine(markerDir, Path.GetFileName(clip)), true);
+            if (!meme)
+                args.Add($"--xma_marker_dir={markerDir}");
         }
         if (RetroSound > 0)
             args.Add($"--retro_sound={Math.Clamp(RetroSound, 1, 3)}");
@@ -218,6 +289,8 @@ public sealed class LauncherSettings
             args.Add($"--camera_distance={CameraDistance}");
         if (CameraZoom > 0 && CameraZoom != 100)
             args.Add($"--camera_zoom={CameraZoom}");
+        if (CameraShake is >= 1 and <= 3)
+            args.Add($"--camera_shake={CameraShake}");
         if (GoalParty)
             args.Add("--goal_party=true");
         if (Beginner > 0)
